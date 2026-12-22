@@ -1,6 +1,7 @@
 // The parity corpus (tests/parity/cases): the reports the Rust scan makes of the tracked dumps, plus
 // seeded reports covering every enum value, nulls and zeros, each threshold and its neighbours, long
-// and markdown-special names, impossible dates. Same seed, same reports.
+// and markdown-special names, impossible dates. Same seed, same reports. The checks added in 1.2 have
+// hand-written cases of their own (v12-*), so the seeded reports stay as they were.
 //
 // `npm run parity:goldens` runs this: it writes each case's report, keeping the expected receipt of
 // any report that didn't change, then has the Rust receipt fill in what's new or changed
@@ -200,6 +201,72 @@ export function generateReports(seed: number, count: number): Report[] {
   return reports;
 }
 
+/** Hand-written cases for the checks added in 1.2: the same healthy, made-up PC, with only these changed. */
+export function newCheckReports(): [string, Report][] {
+  const ok = (data: unknown) => ({ check: { status: "ok" }, data });
+  const failed = { check: { status: "failed", code: "timed_out" } };
+  const devices = (...items: unknown[]) => ok({ items });
+  const crashes = (blue_screens: number, unexpected_shutdowns: number, days = 30, last: string | null = null) => ok({ blue_screens, unexpected_shutdowns, last, days });
+  const network = (...adapters: unknown[]) => ok({ adapters });
+  const missingDriver = { name: "PCI Simple Communications Controller", class: null, code: 28 };
+  const phone = { name: null, class: "WPD", code: 10 };
+  const cable = { name: "Example GbE Family Controller", kind: "ethernet", link_mbps: 1000 };
+  const wifi = { name: "Example Wi-Fi 6 160MHz", kind: "wifi", link_mbps: 867 };
+  const slow = { ...cable, link_mbps: 100 };
+  const fine = { devices: devices(), crashes: crashes(0, 0), network: network(cable) };
+
+  const cases: Record<string, Record<string, unknown>> = {
+    "all-fine": fine,
+    "missing-driver": { ...fine, devices: devices(missingDriver) },
+    "several-devices": { ...fine, devices: devices(missingDriver, phone, { name: "Example Fingerprint Sensor", class: "Biometric", code: 43 }) },
+    "nameless-phone": { ...fine, devices: devices(phone) },
+    "device-restart": { ...fine, devices: devices({ name: "Example USB Hub", class: "USB", code: 14 }) },
+    "device-restart-and-problem": { ...fine, devices: devices({ name: "Example USB Hub", class: "USB", code: 14 }, missingDriver) },
+    "one-shutdown": { ...fine, crashes: crashes(0, 1, 30, "2026-12-09") },
+    "one-blue-screen-short-log": { ...fine, crashes: crashes(1, 0, 3, "2026-12-21") },
+    "two-shutdowns": { ...fine, crashes: crashes(0, 2, 30, "2026-12-18") },
+    "three-crashes": { ...fine, crashes: crashes(2, 1, 30, "2026-12-18") },
+    "short-log": { ...fine, crashes: crashes(0, 0, 2) },
+    "cleared-log": { ...fine, crashes: crashes(0, 0, 0) },
+    "slow-cable": { ...fine, network: network(slow) },
+    "slow-cable-and-wifi": { ...fine, network: network(slow, wifi) },
+    "cable-unknown-speed": { ...fine, network: network({ ...cable, link_mbps: null }) },
+    wifi: { ...fine, network: network(wifi) },
+    offline: { ...fine, network: network() },
+    "all-failed": { devices: failed, crashes: failed, network: failed },
+    "network-failed": { ...fine, network: failed },
+    "older-report": {},
+    "worst-of-all": { devices: devices(missingDriver, phone, { name: "Example Fingerprint Sensor", class: "Biometric", code: 43 }), crashes: crashes(2, 1, 30, "2026-12-18"), network: network(slow) },
+  };
+  return Object.entries(cases).map(([name, sections]) => {
+    const older = Object.keys(sections).length === 0;
+    const parsed = parseReport({
+      schema_version: 1,
+      app_version: older ? "1.1.0" : "1.2.0",
+      collected_at: "2026-12-22T10:00:00Z",
+      elevated: true,
+      facts: {
+        system: ok({
+          cpu_name: "Example CPU 1000", cores: 8, threads: 16, board: "Example Boards Ltd. EX-B650 TEST", bios_version: "TEST-1.02", bios_date: "2026-08-15", chassis: "desktop", displays: [],
+          ...(older ? {} : { maker: "Example PCs Ltd.", model: "EX-Tower 5", firmware: "uefi" }),
+        }),
+        storage: ok({
+          disks: [{ model: "Example SSD 1TB", bus: "nvme", media: "ssd", size_bytes: 1_000_204_886_016, nvme: { percentage_used: 3, temperature_c: 41, power_on_hours: 1200, media_errors: 0, critical_warning: 0 } }],
+          volumes: [{ letter: "C:", size_bytes: 1_000_000_000_000, free_bytes: 400_000_000_000, bus: "nvme" }],
+        }),
+        battery: { check: { status: "not_present" } },
+        memory: ok({ modules: Array.from({ length: 2 }, () => ({ capacity_bytes: 16 * GIB, speed_mts: 6000, configured_speed_mts: 6000, kind: "ddr5", form_factor: "dimm" })), slots_total: 4 }),
+        windows: ok({ product: "Windows 11 Pro", edition_id: "Professional", build: 26200, ubr: 7000, display_version: "25H2", uptime_seconds: 7200, last_update_installed: "2026-12-10", secure_boot: true, tpm: { present: true, spec_version: "2.0, 0, 1.59" } }),
+        startup: ok({ items: [{ name: "Example Sync", location: "run_key", enabled: true }, { name: "Example Chat", location: "run_key", enabled: true }] }),
+        graphics: ok({ adapters: [{ name: "Example Graphics 100", vram_bytes: 8 * GIB, driver_version: "31.0.101.1000", driver_date: "2026-09-01" }] }),
+        ...sections,
+      },
+    });
+    if (!parsed.ok) throw new Error(`${name}: ${parsed.error}`);
+    return [`v12-${name}`, parsed.report];
+  });
+}
+
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 export const CASES_DIR = here("../tests/parity/cases");
 const DUMPS = here("../../fettle-collect/tests/dumps");
@@ -218,7 +285,7 @@ function mapDumps(files: string[]): unknown[] {
   return JSON.parse(run.stdout);
 }
 
-/** Every case's name and report: the tracked dumps first, then the seeded ones. */
+/** Every case's name and report: the tracked dumps first, then the seeded ones, then the 1.2 checks. */
 export function corpus(): [string, Report][] {
   const files = readdirSync(DUMPS).filter((f) => f.endsWith(".json")).sort();
   const reports = mapDumps(files.map((f) => join(DUMPS, f)));
@@ -228,7 +295,7 @@ export function corpus(): [string, Report][] {
     return [`dump-${f.replace(/\.json$/, "")}`, parsed.report];
   });
   const generated = generateReports(SEED, GENERATED).map((r, i): [string, Report] => [`gen-${String(i).padStart(3, "0")}`, r]);
-  return [...dumps, ...generated];
+  return [...dumps, ...generated, ...newCheckReports()];
 }
 
 /** Writes the reports; a case whose report is unchanged keeps its file (and its expected receipt) as is. */

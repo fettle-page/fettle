@@ -3,6 +3,8 @@ use crate::{Level, Line, Locale, MessageRef, SectionId, SectionVerdict, Summary,
 
 /// The receipt's top line and its top actions, act_soon before keep_an_eye.
 pub fn summarize(sections: &[SectionVerdict]) -> Summary {
+    // Being offline, or a network check that failed, says nothing about the PC's health.
+    let sections: Vec<_> = sections.iter().filter(|s| s.section != SectionId::Network).collect();
     let lines: Vec<_> = sections.iter().flat_map(|s| &s.lines).collect();
     let has = |level: Level| lines.iter().any(|l| l.level == level);
     let storage: Vec<&Line> = sections.iter().filter(|s| s.section == SectionId::Storage).flat_map(|s| &s.lines).collect();

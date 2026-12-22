@@ -19,7 +19,7 @@ pub use types::{Level, Line, MessageRef, Param, Receipt, SectionId, SectionVerdi
 use fettle_facts::{Chassis, Facts};
 
 /// Recorded in each report, so a shared receipt can show the verdicts the user saw.
-pub const ENGINE_VERSION: &str = "1.0.6";
+pub const ENGINE_VERSION: &str = "1.2.0";
 
 /// Turns raw facts into a receipt. Pure: the time (ms since 1970, for age rules) and whether the
 /// scan ran as administrator come in as arguments.
@@ -31,5 +31,9 @@ pub fn evaluate(facts: &Facts, now_ms: i64, elevated: bool) -> Receipt {
     sections.push(rules::windows::windows_rules(facts.windows.as_ref(), now_ms, elevated, facts.system.as_ref().and_then(|s| s.data.as_ref()).and_then(|d| d.cpu_name.as_deref())));
     sections.push(rules::others::startup_rules(facts.startup.as_ref()));
     sections.push(rules::others::graphics_rules(facts.graphics.as_ref(), now_ms));
+    // Since 1.2: an older report doesn't have these, and its receipt says nothing about them.
+    sections.extend(facts.devices.as_ref().map(rules::others::devices_rules));
+    sections.extend(facts.crashes.as_ref().map(rules::others::crashes_rules));
+    sections.extend(facts.network.as_ref().map(rules::others::network_rules));
     Receipt { summary: summary::summarize(&sections), sections, engine_version: ENGINE_VERSION.into() }
 }

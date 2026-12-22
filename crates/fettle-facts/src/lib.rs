@@ -375,6 +375,18 @@ pub struct DeviceProblem {
     pub code: u32,
 }
 
+impl DeviceProblem {
+    /// Device Manager's code 14: nothing is wrong, the device only waits for a restart.
+    pub fn needs_restart(&self) -> bool {
+        self.code == 14
+    }
+
+    /// The name, unless it's missing or blank.
+    pub fn shown_name(&self) -> Option<&str> {
+        self.name.as_deref().map(str::trim).filter(|n| !n.is_empty())
+    }
+}
+
 // ---------- crashes ----------
 
 /// Blue screens and sudden shutdowns in the last 30 days, from the System event log.

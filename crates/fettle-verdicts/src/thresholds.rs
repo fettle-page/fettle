@@ -19,6 +19,12 @@ pub const UPTIME_NUDGE_DAYS: u64 = 14;
 /// Days before Windows support ends when Fettle starts warning about it.
 pub const SUPPORT_END_KEEP_AN_EYE_DAYS: i64 = 60;
 pub const DRIVER_AGE_INFO_MONTHS: i32 = 12;
+/// Blue screens and sudden shutdowns together, in the last 30 days: one alone is only a note.
+pub const CRASHES_KEEP_AN_EYE: u32 = 2;
+/// Finding no crashes means little when Windows' log covers fewer days than this.
+pub const CRASH_LOG_ENOUGH_DAYS: u32 = 7;
+/// A cable connection at this speed or less (Mb/s) gets a note: nearly all PCs and routers can do 1000.
+pub const SLOW_CABLE_MBPS: u32 = 100;
 
 /// The summary shows at most this many actions.
 pub const SUMMARY_MAX_ACTIONS: usize = 3;

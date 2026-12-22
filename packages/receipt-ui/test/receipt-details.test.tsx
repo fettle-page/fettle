@@ -40,4 +40,20 @@ describe("receipt details", () => {
     expect(model({ storage: status("failed") }, "it").labels.stamp).toBe("Parziale");
     expect(model({ storage: storage([nvme(3)]) }).labels.stamp).toBe("Checked");
   });
+
+  it("draws the devices, crashes and network sections with their lines and details", () => {
+    const facts: Facts = {
+      devices: ok({ items: [{ name: "Example Controller", code: 28 }] }),
+      crashes: ok({ blue_screens: 2, unexpected_shutdowns: 1, last: "2026-10-01", days: 30 }),
+      network: ok({ adapters: [{ name: "Example NIC", kind: "ethernet" as const, link_mbps: 100 }] }),
+    };
+    const html = renderToStaticMarkup(<Receipt model={model(facts)} />);
+    const ids = [...html.matchAll(/data-section="([a-z]+)"/g)].map((m) => m[1]);
+    expect(ids.slice(-3)).toEqual(["devices", "crashes", "network"]);
+    expect(html).toContain("Windows has a problem with Example Controller.");
+    expect(html).toContain('<p class="group-title">Example Controller</p>');
+    // A note can carry a next step too, drawn like any other.
+    expect(html).toContain("Try another cable first.");
+    expect(renderToStaticMarkup(<Receipt model={model({})} />)).not.toMatch(/data-section="(devices|crashes|network)"/);
+  });
 });

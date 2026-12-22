@@ -244,3 +244,106 @@ fn the_text_copy_lists_each_change() {
     let same = compare_markdown(&en(&report(base(BEFORE, 5)), &report(base(AFTER, 5))));
     assert!(same.contains("Nothing changed between these two checks."), "{same}");
 }
+
+/// `base` with the sections added in 1.2.
+fn with_new_checks(collected_at: &str, devices: Value, crashes: Value, adapters: Value) -> Value {
+    let mut v = base(collected_at, 5);
+    let ok = |data: Value| json!({ "check": { "status": "ok" }, "data": data });
+    v["facts"]["devices"] = ok(json!({ "items": devices }));
+    v["facts"]["crashes"] = ok(crashes);
+    v["facts"]["network"] = ok(json!({ "adapters": adapters }));
+    v
+}
+fn crash_log(blue: u32, sudden: u32, days: u32) -> Value {
+    json!({ "blue_screens": blue, "unexpected_shutdowns": sudden, "last": "2026-10-20", "days": days })
+}
+fn shown(rows: &[CompareRow]) -> Vec<(&str, &str, &str, Change)> {
+    rows.iter().map(|r| (r.label.as_str(), r.before.as_str(), r.after.as_str(), r.change)).collect()
+}
+
+#[test]
+fn a_repair_shows_in_the_new_checks() {
+    let missing = json!([{ "name": "Test Controller", "code": 28 }, { "class": "WPD", "code": 10 }]);
+    let nic = |mbps: u32| json!([{ "name": "Test NIC", "kind": "ethernet", "link_mbps": mbps }]);
+    let before = report(with_new_checks(BEFORE, missing, crash_log(2, 1, 30), nic(100)));
+    let after = report(with_new_checks(AFTER, json!([]), crash_log(0, 0, 30), nic(1000)));
+    let c = en(&before, &after);
+    assert_eq!(c.groups.iter().map(|g| g.title.as_str()).collect::<Vec<_>>(), ["Devices", "Crashes", "Network"]);
+    assert_eq!(shown(&group(&c, SectionId::Devices)), [
+        ("Every device is working as Windows expects.", "Keep an eye on it", "Fine", Change::Better),
+        ("Device problems", "2", "0", Change::Better),
+    ]);
+    assert_eq!(shown(&group(&c, SectionId::Crashes)), [
+        ("No blue screens or sudden shutdowns in the last 30 days.", "Keep an eye on it", "Fine", Change::Better),
+        ("Blue screens", "2", "0", Change::Better),
+        ("Sudden shutdowns", "1", "0", Change::Better),
+    ]);
+    assert_eq!(shown(&group(&c, SectionId::Network)), [
+        ("Test NIC is connected by cable at 1000 Mb/s.", "Note", "Fine", Change::Neutral),
+        ("Test NIC · Link speed", "100 Mb/s", "1000 Mb/s", Change::Better),
+    ]);
+    let it = compare(&before, &after, Locale::It, |_| Zone::Utc).expect("comparison");
+    assert_eq!(it.groups.iter().map(|g| g.title.as_str()).collect::<Vec<_>>(), ["Dispositivi", "Arresti anomali", "Rete"]);
+    assert_eq!(it.groups[0].rows[1].label, "Problemi con i dispositivi");
+    assert_eq!(it.groups[2].rows[1].label, "Test NIC · Velocità di collegamento");
+}
+
+#[test]
+fn a_check_older_than_1_2_gives_no_rows_for_the_new_sections() {
+    let new = |at| report(with_new_checks(at, json!([{ "name": "Test Controller", "code": 28 }]), crash_log(2, 1, 30), json!([])));
+    for c in [en(&report(base(BEFORE, 5)), &new(AFTER)), en(&new(BEFORE), &report(base(AFTER, 5)))] {
+        assert_eq!(c.groups, vec![]);
+        // Not plain "nothing changed": the summaries can differ because of what only one check looked at.
+        assert_eq!(c.nothing_changed.as_deref(), Some("Nothing changed in the parts both checks looked at."));
+    }
+}
+
+#[test]
+fn one_device_problem_swapped_for_another_still_shows() {
+    let at = |when, name: &str| report(with_new_checks(when, json!([{ "name": "Same", "code": 10 }, { "name": name, "code": 28 }]), crash_log(0, 0, 30), json!([])));
+    let c = en(&at(BEFORE, "Device A"), &at(AFTER, "Device B"));
+    assert_eq!(shown(&group(&c, SectionId::Devices)), [("Device problems", "Device A: no driver (code 28)", "Device B: no driver (code 28)", Change::Neutral)]);
+}
+
+#[test]
+fn crashes_are_only_better_or_worse_when_the_logs_can_be_compared() {
+    let at = |when, blue, days| report(with_new_checks(when, json!([]), crash_log(blue, 0, days), json!([])));
+    let changes = |before: (u32, u32), after: (u32, u32)| {
+        let c = en(&at(BEFORE, before.0, before.1), &at(AFTER, after.0, after.1));
+        group(&c, SectionId::Crashes).into_iter().map(|r| (r.label == "Blue screens", r.change)).collect::<Vec<_>>()
+    };
+    assert_eq!(changes((3, 20), (0, 30)), [(false, Change::Better), (true, Change::Better)]);
+    assert_eq!(changes((0, 30), (3, 30)), [(false, Change::Worse), (true, Change::Worse)]);
+    // The log was cleared in between: finding none now doesn't mean the PC got better.
+    assert_eq!(changes((3, 30), (0, 2)), [(false, Change::Neutral)]);
+    // The first log was too short to have held them.
+    assert_eq!(changes((0, 2), (3, 30)), [(false, Change::Neutral), (true, Change::Neutral)]);
+}
+
+#[test]
+fn wifi_speed_is_neither_better_nor_worse() {
+    let at = |when, mbps: u32| report(with_new_checks(when, json!([]), crash_log(0, 0, 30), json!([{ "name": "Test Wi-Fi", "kind": "wifi", "link_mbps": mbps }])));
+    let c = en(&at(BEFORE, 867), &at(AFTER, 400));
+    assert_eq!(shown(&group(&c, SectionId::Network)), [("Test Wi-Fi · Link speed", "867 Mb/s", "400 Mb/s", Change::Neutral)]);
+}
+
+#[test]
+fn the_maker_and_model_decide_whether_it_is_the_same_pc() {
+    let at = |when, board: &str, pc: Option<(&str, &str)>| {
+        let mut v = base(when, 5);
+        v["facts"]["system"]["data"]["board"] = json!(board);
+        if let Some((maker, model)) = pc {
+            v["facts"]["system"]["data"]["maker"] = json!(maker);
+            v["facts"]["system"]["data"]["model"] = json!(model);
+        }
+        report(v)
+    };
+    let different = |a: &Report, b: &Report| en(a, b).different_pc.is_some();
+    let pc = Some(("Example PCs", "Tower 5"));
+    // A repair can replace the board: the same maker and model is the same PC.
+    assert!(!different(&at(BEFORE, "Board A", pc), &at(AFTER, "Board B", pc)));
+    assert!(different(&at(BEFORE, "Board A", pc), &at(AFTER, "Board A", Some(("Example PCs", "Tower 6")))));
+    // An older check has no maker or model, so the board decides.
+    assert!(!different(&at(BEFORE, "Board A", None), &at(AFTER, "Board A", pc)));
+    assert!(different(&at(BEFORE, "Board A", None), &at(AFTER, "Board B", pc)));
+}

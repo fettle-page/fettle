@@ -151,6 +151,9 @@
                 "windows",
                 "startup",
                 "graphics",
+                "devices",
+                "crashes",
+                "network",
                 "system"
               ],
               "type": "string"
@@ -362,6 +365,9 @@
                 "windows",
                 "startup",
                 "graphics",
+                "devices",
+                "crashes",
+                "network",
                 "system"
               ],
               "type": "string"

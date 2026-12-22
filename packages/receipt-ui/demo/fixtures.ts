@@ -4,6 +4,7 @@
 import { parseReport, type Report } from "@fettle/report-schema";
 import adminSmart from "../../../crates/fettle-receipt/tests/parity/cases/dump-dev-workstation-admin-1791282900.json" with { type: "json" };
 import user from "../../../crates/fettle-receipt/tests/parity/cases/dump-dev-workstation-user-1791282600.json" with { type: "json" };
+import newChecks from "../../../crates/fettle-receipt/tests/parity/cases/v12-worst-of-all.json" with { type: "json" };
 
 function valid(input: unknown): Report {
   const parsed = parseReport(input);
@@ -84,4 +85,5 @@ export const FIXTURES: { id: string; label: string; report: Report }[] = [
   { id: "tired", label: "Tired laptop (made up)", report: tiredLaptop },
   { id: "admin", label: "Dev workstation · Deep check", report: valid(adminSmart.report) },
   { id: "user", label: "Dev workstation · Quick check", report: valid(user.report) },
+  { id: "new-checks", label: "Devices, crashes and network · all with something to say", report: valid(newChecks.report) },
 ];

@@ -1,9 +1,9 @@
-// The short rule files: battery, memory, startup and graphics, side by side.
+// The short rule files, side by side: battery, memory, startup, graphics, devices, crashes and network.
 
 use super::common::{Action, couldnt_check, line, plural, section_problem};
-use crate::thresholds::{BATTERY_ACT_SOON, BATTERY_KEEP_AN_EYE, DRIVER_AGE_INFO_MONTHS, STARTUP_ITEMS_KEEP_AN_EYE};
-use crate::{Level, Param, SectionId, SectionVerdict, fmt};
-use fettle_facts::{Battery, CheckStatus, Graphics, Memory, Section, Startup};
+use crate::thresholds::{BATTERY_ACT_SOON, BATTERY_KEEP_AN_EYE, CRASH_LOG_ENOUGH_DAYS, CRASHES_KEEP_AN_EYE, DRIVER_AGE_INFO_MONTHS, SLOW_CABLE_MBPS, STARTUP_ITEMS_KEEP_AN_EYE};
+use crate::{Level, Line, Param, SectionId, SectionVerdict, fmt};
+use fettle_facts::{Battery, CheckStatus, Crashes, DeviceProblem, Devices, Graphics, Memory, NetAdapter, NetKind, Network, Section, Startup};
 
 /// `None` when there's no battery (desktops), so the receipt has no battery section at all.
 pub fn battery_rules(s: Option<&Section<Battery>>) -> Option<SectionVerdict> {
@@ -90,4 +90,114 @@ pub fn graphics_rules(s: Option<&Section<Graphics>>, now_ms: i64) -> SectionVerd
         }
     }
     SectionVerdict { section: SectionId::Graphics, lines }
+}
+
+/// One line for all the problems Windows reports: the receipt's details list each one.
+pub fn devices_rules(s: &Section<Devices>) -> SectionVerdict {
+    let problem = section_problem(SectionId::Devices, Some(&s.check));
+    let Some(data) = s.data.as_ref().filter(|_| problem.is_none()) else {
+        return SectionVerdict { section: SectionId::Devices, lines: couldnt_check(SectionId::Devices, problem) };
+    };
+    let (restarts, problems): (Vec<&DeviceProblem>, Vec<&DeviceProblem>) = data.items.iter().partition(|d| d.needs_restart());
+    // A restart is the quicker fix, so it comes first in the next step.
+    let action = if restarts.is_empty() { "devices.problem.action" } else { "devices.problem_restart.action" };
+    let l = match (problems.as_slice(), restarts.as_slice()) {
+        ([], []) => line("devices", Level::Fine, "devices.fine", &[], Action::Default),
+        ([], [one]) => match one.shown_name() {
+            Some(name) => line("devices", Level::Info, "devices.restart", &[("name", name.into())], Action::Default),
+            None => line("devices", Level::Info, "devices.restart_unnamed", &[], Action::Default),
+        },
+        ([], _) => line("devices", Level::Info, "devices.restart_some", &[], Action::Default),
+        ([one], _) => match one.shown_name() {
+            Some(name) => line("devices", Level::KeepAnEye, "devices.problem", &[("name", name.into())], Action::Key(action)),
+            None => line("devices", Level::KeepAnEye, unnamed_problem(one), &[], Action::Key(action)),
+        },
+        // Two identical devices share a row, so this counts problems and not devices.
+        (many, _) => line("devices", Level::KeepAnEye, "devices.problems", &[("count", Param::Int(many.len() as i64))], Action::Key(action)),
+    };
+    SectionVerdict { section: SectionId::Devices, lines: vec![l] }
+}
+
+/// The kinds of device whose name is left out of a report because people choose it.
+fn unnamed_problem(d: &DeviceProblem) -> &'static str {
+    match d.class.as_deref().unwrap_or("").to_ascii_lowercase().as_str() {
+        "wpd" => "devices.problem_phone",
+        "bluetooth" => "devices.problem_bluetooth",
+        "printer" | "printqueue" => "devices.problem_printer",
+        _ => "devices.problem_unnamed",
+    }
+}
+
+pub fn crashes_rules(s: &Section<Crashes>) -> SectionVerdict {
+    let problem = section_problem(SectionId::Crashes, Some(&s.check));
+    let Some(data) = s.data.as_ref().filter(|_| problem.is_none()) else {
+        return SectionVerdict { section: SectionId::Crashes, lines: couldnt_check(SectionId::Crashes, problem) };
+    };
+    let (blue, sudden) = (data.blue_screens, data.unexpected_shutdowns);
+    let total = blue.saturating_add(sudden);
+    let l = if total == 0 {
+        let (level, key) = match data.days {
+            0 => (Level::Info, "crashes.none_under_a_day"),
+            1 => (Level::Info, "crashes.none_one_day"),
+            d if d < CRASH_LOG_ENOUGH_DAYS => (Level::Info, "crashes.none_few_days"),
+            _ => (Level::Fine, "crashes.none"),
+        };
+        let days = [("days", Param::Int(data.days.into()))];
+        line("crashes", level, key, if data.days > 1 { &days } else { &[] }, Action::Default)
+    } else if total < CRASHES_KEEP_AN_EYE {
+        let key = if blue > 0 { "crashes.one_blue" } else { "crashes.one_sudden" };
+        match data.last.as_deref().filter(|d| !d.is_empty()) {
+            Some(last) => line("crashes", Level::Info, key, &[("last", last.into())], Action::Default),
+            None => line("crashes", Level::Info, &format!("{key}_undated"), &[], Action::Default),
+        }
+    } else {
+        let key = match (blue, sudden) {
+            (_, 0) => "crashes.blue",
+            (0, _) => "crashes.sudden",
+            (1, 1) => "crashes.both_one_each",
+            (1, _) => "crashes.both_one_blue",
+            (_, 1) => "crashes.both_one_sudden",
+            _ => "crashes.both",
+        };
+        // Whole days, rounded down: a log of "1 day" can hold a crash from 40 hours ago.
+        let days = ("days", Param::Int(data.days.max(2).into()));
+        let params: Vec<(&str, Param)> = [("blue", blue), ("sudden", sudden)].into_iter().filter(|(_, n)| *n > 1).map(|(k, n)| (k, Param::Int(n.into()))).chain([days]).collect();
+        // Someone who holds the power button to turn the PC off has shutdowns like these and no fault.
+        let action = if blue == 0 { "crashes.sudden.action" } else { "crashes.blue.action" };
+        line("crashes", Level::KeepAnEye, key, &params, Action::Key(action))
+    };
+    SectionVerdict { section: SectionId::Crashes, lines: vec![l] }
+}
+
+/// A line for each adapter in use. Never a warning, and the summary leaves this section out.
+pub fn network_rules(s: &Section<Network>) -> SectionVerdict {
+    let problem = section_problem(SectionId::Network, Some(&s.check));
+    let Some(data) = s.data.as_ref().filter(|_| problem.is_none()) else {
+        return SectionVerdict { section: SectionId::Network, lines: couldnt_check(SectionId::Network, problem) };
+    };
+    let lines = if data.adapters.is_empty() {
+        vec![line("network", Level::Info, "network.none", &[], Action::Default)]
+    } else {
+        data.adapters.iter().enumerate().map(|(i, a)| adapter_line(format!("net-{i}"), a)).collect()
+    };
+    SectionVerdict { section: SectionId::Network, lines }
+}
+
+fn adapter_line(id: String, a: &NetAdapter) -> Line {
+    let mbps = a.link_mbps.filter(|m| *m > 0);
+    if let Some(slow) = mbps.filter(|m| a.kind == Some(NetKind::Ethernet) && *m <= SLOW_CABLE_MBPS) {
+        return line(id, Level::Info, "network.slow_cable", &[("mbps", Param::Int(slow.into()))], Action::Key("network.slow_cable.action"));
+    }
+    let Some(name) = a.name.as_deref().filter(|n| !n.trim().is_empty()) else {
+        return line(id, Level::Fine, "network.unnamed", &[], Action::Default);
+    };
+    let key = match a.kind {
+        Some(NetKind::Ethernet) => "network.cable",
+        Some(NetKind::Wifi) => "network.wifi",
+        Some(NetKind::Other) | None => "network.other",
+    };
+    match mbps {
+        Some(mbps) => line(id, Level::Fine, key, &[("name", name.into()), ("mbps", Param::Int(mbps.into()))], Action::Default),
+        None => line(id, Level::Fine, &format!("{key}_no_speed"), &[("name", name.into())], Action::Default),
+    }
 }

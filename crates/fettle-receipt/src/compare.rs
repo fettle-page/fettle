@@ -1,11 +1,11 @@
 //! Two checks of the same PC side by side, for a technician's before and after: only what changed,
 //! each change marked better, worse or neither. Verdict lines come from each check's own receipt.
 
-use crate::details::{binary_gb, disk_kind, disk_wear};
+use crate::details::{binary_gb, device_name, device_reason, disk_kind, disk_wear, link_speed};
 use crate::format::{Zone, bytes, int, iso_day, temp};
 use crate::markdown::{esc, utf16_len};
 use crate::{ModelLine, ReceiptModel, receipt_for, ui};
-use fettle_facts::{Disk, EsuState, Facts, Report, Section};
+use fettle_facts::{Crashes, DeviceProblem, Disk, EsuState, Facts, NetKind, Report, Section};
 use fettle_verdicts::{Level, Locale, SectionId, fmt};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -74,7 +74,28 @@ pub struct Comparison {
 const DASH: &str = "—";
 
 /// The receipt's section order.
-const SECTIONS: [SectionId; 7] = [SectionId::Storage, SectionId::Battery, SectionId::Memory, SectionId::Windows, SectionId::Startup, SectionId::Graphics, SectionId::System];
+const SECTIONS: [SectionId; 10] = [
+    SectionId::Storage,
+    SectionId::Battery,
+    SectionId::Memory,
+    SectionId::Windows,
+    SectionId::Startup,
+    SectionId::Graphics,
+    SectionId::Devices,
+    SectionId::Crashes,
+    SectionId::Network,
+    SectionId::System,
+];
+
+/// Whether a check was made before Fettle 1.2 and so never looked at this section.
+fn never_asked(section: SectionId, facts: &Facts) -> bool {
+    match section {
+        SectionId::Devices => facts.devices.is_none(),
+        SectionId::Crashes => facts.crashes.is_none(),
+        SectionId::Network => facts.network.is_none(),
+        _ => false,
+    }
+}
 
 /// Compares two checks; whichever was collected first is "before", whatever order they come in.
 /// `zone` gives the time zone for a scan time (ms since 1970), so each check is stamped with the
@@ -92,6 +113,7 @@ pub fn compare(a: &Report, b: &Report, locale: Locale, zone: impl Fn(i64) -> Zon
     let (_, after) = receipt_for(new, locale, zone(t_new))?;
     let groups: Vec<CompareGroup> = SECTIONS
         .into_iter()
+        .filter(|section| !never_asked(*section, &old.facts) && !never_asked(*section, &new.facts))
         .filter_map(|section| {
             let mut rows = verdict_rows(section, (&before, &old.facts), (&after, &new.facts));
             rows.extend(fact_rows(section, &old.facts, &new.facts, locale));
@@ -105,7 +127,11 @@ pub fn compare(a: &Report, b: &Report, locale: Locale, zone: impl Fn(i64) -> Zon
         summary_before: before.summary.clone(),
         summary_after: after.summary.clone(),
         different_pc: different_pc(&old.facts, &new.facts).then(|| ui("compare.different_pc", locale, &[])),
-        nothing_changed: groups.is_empty().then(|| ui("compare.nothing_changed", locale, &[])),
+        nothing_changed: groups.is_empty().then(|| {
+            // Plain "nothing changed" would claim too much when one check looked at more than the other.
+            let same_parts = SECTIONS.iter().all(|s| never_asked(*s, &old.facts) == never_asked(*s, &new.facts));
+            ui(if same_parts { "compare.nothing_changed" } else { "compare.nothing_changed_in_both" }, locale, &[])
+        }),
         groups,
         labels: CompareLabels {
             title: ui("compare.title", locale, &[]),
@@ -117,9 +143,13 @@ pub fn compare(a: &Report, b: &Report, locale: Locale, zone: impl Fn(i64) -> Zon
     })
 }
 
-/// Reports hold no system maker or model, only the board ("maker product"): two different known
-/// boards mean two PCs.
+/// Two different makers or models mean two PCs, and the same ones mean one even if a repair replaced
+/// the board. Reports from before 1.2 only have the board ("maker product"), which then decides.
 fn different_pc(a: &Facts, b: &Facts) -> bool {
+    let pc = |f: &Facts| data(&f.system).and_then(|s| s.maker.clone().zip(s.model.clone()));
+    if let (Some(x), Some(y)) = (pc(a), pc(b)) {
+        return x != y;
+    }
     let board = |f: &Facts| data(&f.system).and_then(|s| s.board.as_deref()).and_then(fettle_facts::placeholders::without_placeholders);
     matches!((board(a), board(b)), (Some(x), Some(y)) if x != y)
 }
@@ -146,6 +176,16 @@ fn direction<T: PartialOrd>(before: T, after: T, higher_is_better: bool) -> Chan
     }
 }
 
+/// `direction` for crashes. Fewer is better only if the later log goes back at least as far (it may
+/// have been cleared), and more is worse only if the earlier one did.
+fn crash_direction<T: PartialOrd>(a: &Crashes, b: &Crashes, before: T, after: T) -> Change {
+    match direction(before, after, false) {
+        Change::Better if b.days < a.days => Change::Neutral,
+        Change::Worse if a.days < b.days => Change::Neutral,
+        change => change,
+    }
+}
+
 /// How serious a level is; "couldn't check" says nothing about the PC, so it has no rank.
 fn rank(level: Level) -> Option<u8> {
     match level {
@@ -160,7 +200,7 @@ fn rank(level: Level) -> Option<u8> {
 /// thing is, so a disk Windows lists in another place still meets its own lines.
 struct Keyed {
     id: String,
-    /// The disk or graphics card the line is about, if any.
+    /// The disk, graphics card or network adapter the line is about, if any.
     thing: Option<String>,
     line: ModelLine,
 }
@@ -175,8 +215,9 @@ fn identities<T, K: PartialEq + std::fmt::Debug>(items: &[T], key: impl Fn(&T) -
 fn keyed(section: SectionId, model: &ReceiptModel, facts: &Facts) -> Vec<Keyed> {
     let disks = data(&facts.storage).map(|s| identities(&s.disks, |d| (d.model.clone(), d.size_bytes, d.bus))).unwrap_or_default();
     let gpus = data(&facts.graphics).map(|g| identities(&g.adapters, |x| x.name.clone())).unwrap_or_default();
+    let nets = data(&facts.network).map(|n| identities(&n.adapters, |x| (x.name.clone(), x.kind))).unwrap_or_default();
     let rekey = |id: &str| -> Option<(String, String)> {
-        let (prefix, ids) = [("disk-", &disks), ("gpu-", &gpus)].into_iter().find(|(p, _)| id.starts_with(p))?;
+        let (prefix, ids) = [("disk-", &disks), ("gpu-", &gpus), ("net-", &nets)].into_iter().find(|(p, _)| id.starts_with(p))?;
         let rest = &id[prefix.len()..];
         let digits = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
         let tail = &rest[digits..];
@@ -214,7 +255,10 @@ fn verdict_rows(section: SectionId, (before, old_facts): (&ReceiptModel, &Facts)
         match new.iter().find(|a| a.id == b.id) {
             Some(a) if a.line.level != b.line.level => {
                 let change = match (rank(b.line.level), rank(a.line.level)) {
-                    (Some(x), Some(y)) => direction(x, y, false),
+                    (Some(x), Some(y)) => match (section, data(&old_facts.crashes), data(&new_facts.crashes)) {
+                        (SectionId::Crashes, Some(a), Some(b)) => crash_direction(a, b, x, y),
+                        _ => direction(x, y, false),
+                    },
                     _ => Change::Neutral,
                 };
                 row(&mut rows, a.line.headline.clone(), b.line.level_text.clone(), a.line.level_text.clone(), change);
@@ -238,6 +282,9 @@ fn fact_rows(section: SectionId, a: &Facts, b: &Facts, locale: Locale) -> Vec<Co
         SectionId::Windows => windows(&mut rows, a, b, locale),
         SectionId::Startup => startup(&mut rows, a, b, locale),
         SectionId::Graphics => graphics(&mut rows, a, b, locale),
+        SectionId::Devices => devices(&mut rows, a, b, locale),
+        SectionId::Crashes => crashes(&mut rows, a, b, locale),
+        SectionId::Network => network(&mut rows, a, b, locale),
         SectionId::System => {}
     }
     rows
@@ -410,6 +457,46 @@ fn graphics(rows: &mut Vec<CompareRow>, a: &Facts, b: &Facts, locale: Locale) {
         }
         if let (Some(p), Some(q)) = (day(x), day(y)) {
             row(rows, of(&n, "d.driver_date", locale), iso_day(&p, locale), iso_day(&q, locale), change);
+        }
+    }
+}
+
+fn devices(rows: &mut Vec<CompareRow>, a: &Facts, b: &Facts, locale: Locale) {
+    let (Some(a), Some(b)) = (data(&a.devices), data(&b.devices)) else { return };
+    // As the verdict counts: a device that only waits for a restart has no problem.
+    let problems = |d: &fettle_facts::Devices| d.items.iter().filter(|i| !i.needs_restart()).cloned().collect::<Vec<_>>();
+    let (old, new) = (problems(a), problems(b));
+    let label = ui("compare.device_problems", locale, &[]);
+    if old.len() != new.len() {
+        row(rows, label, int(old.len() as f64, locale), int(new.len() as f64, locale), direction(old.len(), new.len(), false));
+        return;
+    }
+    // As many as before, but not the same ones.
+    let (_, gone, added) = pair(&old, &new, DeviceProblem::clone);
+    let listed = |items: &[&DeviceProblem]| items.iter().map(|d| format!("{}: {}", device_name(d, locale), device_reason(d, locale))).collect::<Vec<_>>().join(", ");
+    row(rows, label, listed(&gone), listed(&added), Change::Neutral);
+}
+
+fn crashes(rows: &mut Vec<CompareRow>, a: &Facts, b: &Facts, locale: Locale) {
+    let (Some(a), Some(b)) = (data(&a.crashes), data(&b.crashes)) else { return };
+    // A log that covers fewer days than the first one can't say whether there are fewer.
+    if b.days < a.days {
+        return;
+    }
+    for (key, p, q) in [("d.blue_screens", a.blue_screens, b.blue_screens), ("d.sudden_shutdowns", a.unexpected_shutdowns, b.unexpected_shutdowns)] {
+        row(rows, ui(key, locale, &[]), int(p.into(), locale), int(q.into(), locale), crash_direction(a, b, p, q));
+    }
+}
+
+fn network(rows: &mut Vec<CompareRow>, a: &Facts, b: &Facts, locale: Locale) {
+    let (Some(a), Some(b)) = (data(&a.network), data(&b.network)) else { return };
+    let (pairs, _, _) = pair(&a.adapters, &b.adapters, |x| (x.name.clone(), x.kind));
+    for (x, y) in pairs {
+        if let (Some(p), Some(q)) = (link_speed(x.link_mbps), link_speed(y.link_mbps)) {
+            let name = x.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| ui("d.kind.network", locale, &[]));
+            // Only a cable's speed is steady enough to judge: Wi-Fi's changes from moment to moment.
+            let change = if x.kind == Some(NetKind::Ethernet) { direction(x.link_mbps, y.link_mbps, true) } else { Change::Neutral };
+            row(rows, of(&name, "d.link", locale), p, q, change);
         }
     }
 }

@@ -70,6 +70,9 @@ pub enum SectionId {
     Windows,
     Startup,
     Graphics,
+    Devices,
+    Crashes,
+    Network,
     System,
 }
 
@@ -82,6 +85,9 @@ impl SectionId {
             SectionId::Windows => "windows",
             SectionId::Startup => "startup",
             SectionId::Graphics => "graphics",
+            SectionId::Devices => "devices",
+            SectionId::Crashes => "crashes",
+            SectionId::Network => "network",
             SectionId::System => "system",
         }
     }

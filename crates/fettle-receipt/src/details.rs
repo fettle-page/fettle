@@ -4,7 +4,7 @@
 use crate::format::{bytes, int, iso_day, temp};
 use crate::memory::{channel_of, rated_from_part_number, slot_of};
 use crate::ui;
-use fettle_facts::{Battery, Bus, Disk, Chassis, Facts, FormFactor, Graphics, Media, Memory, MemoryKind, Startup, Storage, Windows};
+use fettle_facts::{Battery, Bus, Chassis, Crashes, DeviceProblem, Devices, Disk, Facts, Firmware, FormFactor, Graphics, Media, Memory, MemoryKind, NetKind, Network, Startup, Storage, System, Windows};
 use fettle_verdicts::{Locale, Param, SectionId, fmt};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -353,6 +353,98 @@ fn graphics(d: &Graphics, locale: Locale) -> Vec<DetailGroup> {
     )
 }
 
+/// A device's name, or what kind of device it is in plain words: never Windows' raw class ("WPD").
+pub(crate) fn device_name(d: &DeviceProblem, locale: Locale) -> String {
+    if let Some(name) = d.shown_name() {
+        return name.to_string();
+    }
+    let key = match d.class.as_deref().unwrap_or("").to_ascii_lowercase().as_str() {
+        "wpd" => "phone",
+        "net" => "network",
+        "bluetooth" => "bluetooth",
+        "printer" | "printqueue" => "printer",
+        "media" | "audioendpoint" => "sound",
+        "display" => "graphics",
+        "monitor" => "monitor",
+        "camera" | "image" => "camera",
+        "usb" | "usbdevice" => "usb",
+        "hidclass" => "input",
+        "keyboard" => "keyboard",
+        "mouse" => "mouse",
+        "biometric" => "biometric",
+        "diskdrive" | "volume" => "disk",
+        "cdrom" => "optical",
+        "hdc" | "scsiadapter" => "storage",
+        "battery" => "battery",
+        "sensor" => "sensor",
+        "smartcardreader" => "smart_card",
+        "system" => "system",
+        _ => "unnamed",
+    };
+    ui(&format!("d.kind.{key}"), locale, &[])
+}
+
+/// Why a device has a problem, with Device Manager's code for whoever looks it up.
+pub(crate) fn device_reason(d: &DeviceProblem, locale: Locale) -> String {
+    let key = match d.code {
+        10 => "d.fault.cant_start",
+        14 => "d.fault.restart",
+        28 => "d.fault.no_driver",
+        31 | 32 | 37 | 39 => "d.fault.driver",
+        43 => "d.fault.stopped",
+        52 => "d.fault.unsigned",
+        _ => "d.fault.other",
+    };
+    ui(key, locale, &[("code", Param::Int(d.code.into()))])
+}
+
+fn devices(d: &Devices, locale: Locale) -> Vec<DetailGroup> {
+    // The name is a title and not a label: a label never wraps, and these names are long.
+    let group = |d: &DeviceProblem| DetailGroup { title: Some(device_name(d, locale)), rows: rows_of(locale, vec![("d.fault", Some(device_reason(d, locale)))]) };
+    d.items.iter().map(group).collect()
+}
+
+fn crashes(d: &Crashes, locale: Locale) -> Vec<DetailGroup> {
+    let period = match d.days {
+        0 => ui("d.under_day", locale, &[]),
+        1 => ui("d.days_one", locale, &[]),
+        n => ui("d.days", locale, &[("n", Param::Int(n.into()))]),
+    };
+    groups(vec![DetailGroup {
+        title: None,
+        rows: rows_of(
+            locale,
+            vec![
+                ("d.blue_screens", Some(int(d.blue_screens.into(), locale))),
+                ("d.sudden_shutdowns", Some(int(d.unexpected_shutdowns.into(), locale))),
+                ("d.last_crash", d.last.as_deref().filter(|s| !s.is_empty()).map(|s| iso_day(s, locale))),
+                ("d.period", Some(period)),
+            ],
+        ),
+    }])
+}
+
+/// "867 Mb/s", or None when Windows doesn't know the speed.
+pub(crate) fn link_speed(mbps: Option<u32>) -> Option<String> {
+    mbps.filter(|m| *m > 0).map(|m| format!("{m} Mb/s"))
+}
+
+fn network(d: &Network, locale: Locale) -> Vec<DetailGroup> {
+    groups(
+        d.adapters
+            .iter()
+            .map(|a| {
+                let kind = a.kind.map(|k| match k {
+                    NetKind::Ethernet => ui("d.net.ethernet", locale, &[]),
+                    NetKind::Wifi => "Wi-Fi".to_string(),
+                    NetKind::Other => ui("d.net.other", locale, &[]),
+                });
+                DetailGroup { title: a.name.clone().filter(|n| !n.trim().is_empty()), rows: rows_of(locale, vec![("d.type", kind), ("d.link", link_speed(a.link_mbps))]) }
+            })
+            .collect(),
+    )
+}
+
 /// Detail groups for one section; empty when the section wasn't read or has nothing to show.
 pub fn section_details(id: SectionId, facts: &Facts, locale: Locale) -> Vec<DetailGroup> {
     fn data<T>(s: &Option<fettle_facts::Section<T>>) -> Option<&T> {
@@ -365,22 +457,45 @@ pub fn section_details(id: SectionId, facts: &Facts, locale: Locale) -> Vec<Deta
         SectionId::Windows => data(&facts.windows).map(|d| windows(d, locale)),
         SectionId::Startup => data(&facts.startup).map(|d| startup(d, locale)),
         SectionId::Graphics => data(&facts.graphics).map(|d| graphics(d, locale)),
+        SectionId::Devices => data(&facts.devices).map(|d| devices(d, locale)),
+        SectionId::Crashes => data(&facts.crashes).map(|d| crashes(d, locale)),
+        SectionId::Network => data(&facts.network).map(|d| network(d, locale)),
         SectionId::System => None,
     }
     .unwrap_or_default()
 }
 
+/// "LENOVO ThinkPad Test 14", unless the board row already says it: custom-built PCs report their
+/// board as the model.
+fn pc_name(s: &System, board: Option<&str>) -> Option<String> {
+    fn words(text: &str) -> Vec<String> {
+        text.split_whitespace().map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()).filter(|w| !w.is_empty()).collect()
+    }
+    let model = trimmed(s.model.as_ref())?;
+    let maker = trimmed(s.maker.as_ref()).unwrap_or("");
+    let (model_words, maker_words, board_words) = (words(model), words(maker), words(board.unwrap_or("")));
+    let in_board = !model_words.is_empty() && board_words.windows(model_words.len()).any(|w| w == model_words);
+    // The first word is enough: "ASUS" makes boards as "ASUSTeK COMPUTER INC.".
+    let same_maker = maker_words.first().is_none_or(|m| board_words.first().is_some_and(|b| b.starts_with(m.as_str())));
+    if in_board && same_maker {
+        return None;
+    }
+    // Some makers write their name in the model too ("HP", "HP EliteBook 840").
+    Some(if model_words.starts_with(&maker_words) { model.to_string() } else { format!("{maker} {model}") })
+}
+
 /// The "THIS PC" block under the receipt header.
 pub fn machine_rows(facts: &Facts, locale: Locale) -> Vec<DetailRow> {
     let Some(s) = facts.system.as_ref().and_then(|s| s.data.as_ref()) else { return Vec::new() };
-    let bios = [s.bios_version.clone().filter(|v| !v.is_empty()), s.bios_date.as_deref().filter(|d| !d.is_empty()).map(|d| iso_day(d, locale))]
+    let firmware = s.firmware.map(|f| if f == Firmware::Uefi { "UEFI" } else { "Legacy" }.to_string());
+    let bios = [s.bios_version.clone().filter(|v| !v.is_empty()), s.bios_date.as_deref().filter(|d| !d.is_empty()).map(|d| iso_day(d, locale)), firmware]
         .into_iter()
         .flatten()
         .collect::<Vec<_>>()
         .join(" · ");
     // Reports from 1.0.4 and earlier can carry a name the maker never filled in ("Default string").
     let board = s.board.as_deref().and_then(fettle_facts::placeholders::without_placeholders);
-    rows_of(locale, vec![("d.cpu", s.cpu_name.clone()), ("d.board", board), ("d.bios", Some(bios))])
+    rows_of(locale, vec![("d.pc", pc_name(s, board.as_deref())), ("d.cpu", s.cpu_name.clone()), ("d.board", board), ("d.bios", Some(bios))])
 }
 
 #[cfg(test)]

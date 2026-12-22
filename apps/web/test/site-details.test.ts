@@ -105,6 +105,13 @@ describe("the footer's theme picker", () => {
 });
 
 describe("the free / open source seal", () => {
+  // The server counts update checks per day, so the page promises no tracking, not no telemetry.
+  it("promises no tracking, and says nothing about telemetry", () => {
+    expect(page("index.html").includes("No accounts, no ads, no tracking.")).toBe(true);
+    expect(page("it.html").includes("Niente account, niente pubblicità, nessun tracciamento.")).toBe(true);
+    for (const [file, html] of pages()) expect(html.match(/telemetr\w*/i)?.[0], file).toBeUndefined();
+  });
+
   // Firefox ignores textLength on a textPath, so each language's ring must come out about the length of
   // the circle (520 units) by itself: English twice round with tighter spacing, Italian (longer) once.
   it("fits each language's ring text round the circle without relying on textLength", () => {

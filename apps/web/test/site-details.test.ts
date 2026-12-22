@@ -106,9 +106,11 @@ describe("the footer's theme picker", () => {
 
 describe("the free / open source seal", () => {
   // The server counts update checks per day, so the page promises no tracking, not no telemetry.
-  it("promises no tracking, and says nothing about telemetry", () => {
-    expect(page("index.html").includes("No accounts, no ads, no tracking.")).toBe(true);
-    expect(page("it.html").includes("Niente account, niente pubblicità, nessun tracciamento.")).toBe(true);
+  it("promises no tracking once, in its heading, and says nothing about telemetry", () => {
+    expect(page("index.html").includes("Free, open source, no tracking.</h2>")).toBe(true);
+    expect(page("index.html").includes("MIT licence. No accounts, no ads. The source")).toBe(true);
+    expect(page("it.html").includes("Gratis, open source, nessun tracciamento.</h2>")).toBe(true);
+    expect(page("it.html").includes("Licenza MIT. Niente account, niente pubblicità. Il codice")).toBe(true);
     for (const [file, html] of pages()) expect(html.match(/telemetr\w*/i)?.[0], file).toBeUndefined();
   });
 

@@ -78,7 +78,7 @@ const en = {
   slipNever: "never collected",
 
   sealH: "Free, open source, no tracking.",
-  sealP: "MIT licence. No accounts, no ads, no tracking. The source is public, so anyone can check.",
+  sealP: "MIT licence. No accounts, no ads. The source is public, so anyone can check.",
   sealRing: "Free · open source · no tracking · ",
   sealSource: "Read the source on GitHub",
 
@@ -170,7 +170,7 @@ const it: Record<HomeKey, string> = {
   slipNever: "mai raccolto",
 
   sealH: "Gratis, open source, nessun tracciamento.",
-  sealP: "Licenza MIT. Niente account, niente pubblicità, nessun tracciamento. Il codice è pubblico, chiunque può verificarlo.",
+  sealP: "Licenza MIT. Niente account, niente pubblicità. Il codice è pubblico, chiunque può verificarlo.",
   sealRing: "Gratis · open source · nessun tracciamento · ",
   sealSource: "Leggi il codice sorgente su GitHub",
 

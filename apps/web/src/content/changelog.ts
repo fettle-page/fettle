@@ -23,9 +23,23 @@ export const releases: Release[] = [
     notes: {
       en: [
         "Fettle can now be installed with winget: the download page has the command.",
+        "The receipt now says when Windows has a problem with a device, such as a missing driver, and what to do about it.",
+        "It counts the blue screens and sudden shutdowns of the last 30 days, says when the last one was, and suggests what to do if there have been two or more.",
+        "It shows the network adapter in use and its speed, and says so when a cable connection runs at only 100 Mb/s or less.",
+        "It names the PC's maker and model, and says whether the PC starts in UEFI or Legacy mode.",
+        "None of the new checks need administrator rights. MAC and IP addresses, network names and the names you gave your devices never appear in a receipt, a saved file or a shared link.",
+        "The site has three new guides: what to check before buying a used laptop, what to do about blue screens and sudden shutdowns, and what the yellow mark in Device Manager means.",
+        "When the app asks the site for the latest version number, the server now adds one to that day's total. Only the total is kept, nothing about who asked, and the privacy page says so. Turning off the update check in Settings stops these requests.",
       ],
       it: [
         "Ora Fettle si può installare con winget: il comando è nella pagina di download.",
+        "Lo scontrino ora dice se Windows ha un problema con un dispositivo, per esempio un driver mancante, e cosa fare.",
+        "Conta le schermate blu e gli spegnimenti improvvisi degli ultimi 30 giorni, dice quando è successo l'ultima volta e, se sono due o più, consiglia cosa fare.",
+        "Mostra la scheda di rete in uso e la sua velocità, e segnala quando una connessione via cavo va a soli 100 Mb/s o meno.",
+        "Riporta marca e modello del PC, e dice se il PC si avvia in modalità UEFI o Legacy.",
+        "Nessuno dei nuovi controlli richiede permessi di amministratore. Indirizzi MAC e IP, nomi delle reti e nomi che hai dato ai tuoi dispositivi non compaiono mai in uno scontrino, in un file salvato o in un link condiviso.",
+        "Il sito ha tre nuove guide: cosa controllare prima di comprare un portatile usato, cosa fare con schermate blu e spegnimenti improvvisi, e cosa vuol dire il simbolo giallo in Gestione dispositivi.",
+        "Quando l'app chiede al sito il numero dell'ultima versione, il server ora aggiunge uno al totale di quel giorno. Conserva solo il totale, niente su chi l'ha chiesto, e la pagina sulla privacy lo dice. Se disattivi il controllo degli aggiornamenti nelle Impostazioni, queste richieste non partono.",
       ],
     },
   },

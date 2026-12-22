@@ -47,6 +47,10 @@ and sends nothing on its own except the update check, which you can turn off.
 | **Windows** | Edition, security updates, Windows 11 readiness, restarts. |
 | **Startup** | The apps that start with Windows. |
 | **Graphics** | Your graphics card and how old its driver is. |
+| **Devices** | Devices Windows has a problem with, such as a missing driver, and what to do about them. |
+| **Crashes** | Blue screens and sudden shutdowns in the last 30 days. |
+| **Network** | The adapter in use and its speed. |
+| **This PC** | The maker and model, and the parts inside. |
 
 If Fettle couldn't check something, the receipt says so, and says why.
 
@@ -130,9 +134,10 @@ Everything runs locally. The Worker uses local simulations of R2, rate limiting 
 
 ## Privacy
 
-- Reports leave out serial numbers, the PC's name, your username, name and email address, the work or school domain, network addresses and the names of servers on your network. Product keys are never read.
+- Reports leave out serial numbers, the PC's name, your username, name and email address, the work or school domain, MAC and IP addresses, network names, the names of servers on your network and the names you gave your devices. Product keys are never read.
 - A share link uploads the report behind the receipt you see, with the private details taken out, and only when you ask. It's stored in Cloudflare's EU data centres. Links expire after 7 days, 30 days or 1 year, can have a password (stored only as a hash), and can be deleted with a private link.
-- The website uses no cookies, no analytics and no third-party requests. Fonts are self-hosted.
+- The website uses no cookies and no third-party requests, and visits aren't counted or tracked. Fonts are self-hosted.
+- When the app asks for the latest version number, the server adds one to that day's total. Only the total is kept, nothing about who asked.
 
 ## Contact and security
 

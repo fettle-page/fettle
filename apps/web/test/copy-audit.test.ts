@@ -88,6 +88,11 @@ describe("what stays out of every receipt, file and link", () => {
     for (const item of ["il tuo nome e il tuo indirizzo email", "dominio", "nomi dei server della tua rete"]) expect(it_).toContain(item);
   });
 
+  it("covers the 1.2 checks: network names, and names people gave their devices", () => {
+    for (const item of ["MAC and IP addresses", "network names", "names you gave your devices"]) expect(privacy("en")).toContain(item);
+    for (const item of ["indirizzi MAC e IP", "nomi delle reti", "nomi che hai dato ai tuoi dispositivi"]) expect(privacy("it")).toContain(item);
+  });
+
   it("includes your name and email wherever the site sums it up", () => {
     for (const text of [faq("en", "share"), faq("en", "forum"), home("en").privP1]) expect(text).toMatch(/your name/);
     for (const text of [faq("en", "share"), faq("en", "forum"), home("en").privP1]) expect(text).toMatch(/email/);
@@ -100,8 +105,23 @@ describe("the privacy page's counting", () => {
   it("names everything counted per address each minute, and is dated for this change", () => {
     expect(privacy("en")).toContain("share page views, report reads and deletions");
     expect(privacy("it")).toContain("le visite alle pagine condivise, le letture e le eliminazioni dei report");
-    expect(pages("en").privacy.updated).toBe("Last updated: 15 October 2026");
-    expect(pages("it").privacy.updated).toMatch(/15 ottobre 2026/);
+    expect(pages("en").privacy.updated).toBe("Last updated: 22 December 2026");
+    expect(pages("it").privacy.updated).toMatch(/22 dicembre 2026/);
+  });
+
+  it("says the server counts the app's update checks, as a daily total and nothing else", () => {
+    const kept = (locale: "en" | "it") => pages(locale).privacy.sections[2]!.p.join(" ");
+    expect(kept("en")).toContain("When the app asks for the latest version number, our server adds one to that day's total; only the total is kept, nothing about who asked.");
+    expect(kept("it")).toContain("Quando l'app chiede il numero dell'ultima versione, il nostro server aggiunge uno al totale di quel giorno; conserva solo il totale, niente su chi l'ha chiesto.");
+  });
+
+  it("claims no analytics only for visits to the site, there and in the README", () => {
+    const site = (locale: "en" | "it") => pages(locale).privacy.sections[3]!.p.join(" ");
+    expect(site("en")).toContain("We don't count or track visits to this site");
+    expect(site("en")).not.toMatch(/no analytics/i);
+    expect(site("it")).toContain("Non contiamo e non tracciamo le visite a questo sito");
+    expect(site("it")).not.toMatch(/niente statistiche/i);
+    expect(readFileSync(new URL("../../../README.md", import.meta.url), "utf8")).not.toMatch(/no analytics/i);
   });
 });
 

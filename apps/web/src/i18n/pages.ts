@@ -38,13 +38,14 @@ const en: Pages = {
     kicker: "Privacy",
     h1: "Privacy, in plain words.",
     intro: "Fettle is built to know as little about you as it can. Here is exactly what happens, and what doesn't.",
-    updated: "Last updated: 15 October 2026",
+    updated: "Last updated: 22 December 2026",
     sections: [
       {
         h: "The app",
         p: [
           "Fettle checks your PC on your PC. It sends nothing anywhere by itself. The one automatic request is the update check: by default once a day (you can choose every hour or every week), it asks this website for the latest version number, sending nothing about your PC. You can turn it off in the settings.",
-          "Serial numbers, the PC's name, your Windows username, your name and email address, the work or school domain the PC belongs to, network addresses and the names of servers on your network never appear on receipts, in saved files or in share links. If you like, the app can show the PC's name and serial numbers on your own screen. Product keys are never read at all.",
+          "It reads what Windows already knows about the PC: maker, model and parts, disks, battery, memory, Windows and its updates, startup apps, graphics, devices with a problem, recent blue screens and sudden shutdowns, and the network adapter in use with its speed.",
+          "Serial numbers, the PC's name, your Windows username, your name and email address, the work or school domain the PC belongs to, MAC and IP addresses, network names, the names of servers on your network and the names you gave your devices never appear on receipts, in saved files or in share links. If you like, the app can show the PC's name and serial numbers on your own screen. Product keys are never read at all.",
         ],
       },
       {
@@ -59,12 +60,13 @@ const en: Pages = {
         p: [
           "Our server logs what it did and to which link, for example \"a report was created\" with its size and a short code made from its ID (never the ID itself, which is all it takes to open a link without a password). It doesn't log IP addresses, passwords or report contents.",
           "To stop abuse, it counts uploads, password attempts, share page views, report reads and deletions per IP address, a minute at a time. It also counts each address's uploads for the day, and for a link with a password each visitor's wrong passwords for the day, each under a scrambled code made from the IP address, never the address itself. These counts are deleted when the day ends.",
+          "When the app asks for the latest version number, our server adds one to that day's total; only the total is kept, nothing about who asked.",
         ],
       },
       {
         h: "This website",
         p: [
-          "No cookies, no analytics, no tracking pixels, and no third-party fonts or scripts: everything loads from this site.",
+          "No cookies, no tracking pixels, and no third-party fonts or scripts: everything loads from this site. We don't count or track visits to this site. What our server does count is listed above.",
           "If you open a password-protected receipt, your browser keeps a 24-hour pass in its local storage, so you don't have to type the password again. If you pick a theme (light, dark or OLED), it remembers that too. Nothing else is stored in your browser.",
         ],
       },
@@ -193,13 +195,14 @@ const it: Pages = {
     kicker: "Privacy",
     h1: "La privacy, in parole semplici.",
     intro: "Fettle è fatto per sapere di te il meno possibile. Ecco esattamente cosa succede, e cosa no.",
-    updated: "Ultimo aggiornamento: 15 ottobre 2026",
+    updated: "Ultimo aggiornamento: 22 dicembre 2026",
     sections: [
       {
         h: "L'app",
         p: [
           "Fettle controlla il tuo PC sul tuo PC. Non invia nulla da solo. L'unica richiesta automatica è il controllo degli aggiornamenti: di norma una volta al giorno (puoi scegliere ogni ora o ogni settimana), chiede a questo sito il numero dell'ultima versione, senza inviare alcuna informazione sul tuo PC. Puoi disattivarlo nelle impostazioni.",
-          "Numeri di serie, nome del PC, nome utente di Windows, il tuo nome e il tuo indirizzo email, il dominio aziendale o scolastico del PC, indirizzi di rete e nomi dei server della tua rete non compaiono mai negli scontrini, nei file salvati o nei link condivisi. Se vuoi, l'app può mostrare il nome del PC e i numeri di serie sul tuo schermo. I codici Product Key non vengono mai letti.",
+          "Legge quello che Windows sa già del PC: marca, modello e componenti, dischi, batteria, memoria, Windows e i suoi aggiornamenti, app di avvio, grafica, dispositivi con un problema, schermate blu e spegnimenti improvvisi recenti, e la scheda di rete in uso con la sua velocità.",
+          "Numeri di serie, nome del PC, nome utente di Windows, il tuo nome e il tuo indirizzo email, il dominio aziendale o scolastico del PC, indirizzi MAC e IP, nomi delle reti, nomi dei server della tua rete e nomi che hai dato ai tuoi dispositivi non compaiono mai negli scontrini, nei file salvati o nei link condivisi. Se vuoi, l'app può mostrare il nome del PC e i numeri di serie sul tuo schermo. I codici Product Key non vengono mai letti.",
         ],
       },
       {
@@ -214,12 +217,13 @@ const it: Pages = {
         p: [
           "Il nostro server registra cosa ha fatto e su quale link, per esempio \"è stato creato un report\" con la dimensione e un breve codice ricavato dal suo ID (mai l'ID stesso, che basta per aprire un link senza password). Non registra indirizzi IP, password né il contenuto dei report.",
           "Per evitare abusi, conta i caricamenti, i tentativi di password, le visite alle pagine condivise, le letture e le eliminazioni dei report per indirizzo IP, un minuto alla volta. Conta anche i caricamenti di ogni indirizzo nella giornata e, per un link con password, le password sbagliate di ogni visitatore nella giornata, ciascuno sotto un'impronta (hash) dell'indirizzo IP, mai l'indirizzo stesso. Questi conteggi vengono cancellati a fine giornata.",
+          "Quando l'app chiede il numero dell'ultima versione, il nostro server aggiunge uno al totale di quel giorno; conserva solo il totale, niente su chi l'ha chiesto.",
         ],
       },
       {
         h: "Questo sito",
         p: [
-          "Niente cookie, niente statistiche, niente pixel di tracciamento, e nessun font o script di terze parti: tutto viene caricato da questo sito.",
+          "Niente cookie, niente pixel di tracciamento, e nessun font o script di terze parti: tutto viene caricato da questo sito. Non contiamo e non tracciamo le visite a questo sito. Quello che il nostro server conta è elencato qui sopra.",
           "Se apri uno scontrino protetto da password, il browser conserva un permesso di 24 ore nella sua memoria locale, così non devi riscrivere la password. Se scegli un tema (chiaro, scuro o OLED), ricorda anche quello. Nient'altro viene salvato nel browser.",
         ],
       },

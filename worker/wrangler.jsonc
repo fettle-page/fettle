@@ -19,7 +19,9 @@
   "ratelimits": [
     { "name": "UPLOAD_LIMITER", "namespace_id": "59173", "simple": { "limit": 10, "period": 60 } },
     { "name": "UNLOCK_LIMITER", "namespace_id": "59174", "simple": { "limit": 20, "period": 60 } },
-    { "name": "VIEW_LIMITER", "namespace_id": "59175", "simple": { "limit": 60, "period": 60 } }
+    { "name": "VIEW_LIMITER", "namespace_id": "59175", "simple": { "limit": 60, "period": 60 } },
+    // Update checks counted per minute in one data centre. The app gets its answer either way.
+    { "name": "CHECK_LIMITER", "namespace_id": "59176", "simple": { "limit": 30, "period": 60 } }
   ],
   // UPLOAD_BUDGET: one instance per address (named by a hash), for the daily upload cap.
   // DAILY_COUNT: one instance, the app's update checks per day.

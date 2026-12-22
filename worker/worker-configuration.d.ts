@@ -6,6 +6,7 @@ interface __BaseEnv_Env {
 	UPLOAD_LIMITER: RateLimit;
 	UNLOCK_LIMITER: RateLimit;
 	VIEW_LIMITER: RateLimit;
+	CHECK_LIMITER: RateLimit;
 	ASSETS: Fetcher;
 	UNLOCK_GUARD: DurableObjectNamespace<import("./src/index").UnlockGuard>;
 	UPLOAD_BUDGET: DurableObjectNamespace<import("./src/index").UploadBudget>;

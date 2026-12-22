@@ -32,7 +32,7 @@ const add = (iso: string, times = 1) =>
 const held = () => counter(async (_, state) => Object.fromEntries(await state.storage.list<number>()));
 
 /** One request through the Worker, with its background work finished. */
-async function ask(init: RequestInit = {}, path = LATEST_PATH, bindings: Env = env): Promise<Response> {
+async function ask(init: RequestInit = {}, path = LATEST_PATH, bindings: Env = { ...env, ...uncapped } as Env): Promise<Response> {
   const ctx = createExecutionContext();
   const res = await worker.fetch(new Request(ORIGIN + path, init) as Parameters<typeof worker.fetch>[0], bindings, ctx);
   await waitOnExecutionContext(ctx);
@@ -42,7 +42,8 @@ const asApp = (headers: Record<string, string> = {}) => ({ headers: { "user-agen
 const hourly = (bindings: Env = env, time = Date.now()) => worker.scheduled(createScheduledController({ cron: "17 * * * *", scheduledTime: time }), bindings);
 
 /** A counter that can't be reached. */
-const broken = { ...env, DAILY_COUNT: { getByName: () => { throw new Error("no counter"); } } } as unknown as Env;
+const uncapped = { CHECK_LIMITER: { limit: async () => ({ success: true }) } };
+const broken = { ...env, ...uncapped, DAILY_COUNT: { getByName: () => { throw new Error("no counter"); } } } as unknown as Env;
 
 let fetchSpy: ReturnType<typeof vi.spyOn>;
 const github = (body: unknown, status = 200) => fetchSpy.mockImplementation(async () => new Response(JSON.stringify(body), { status }));
@@ -90,7 +91,7 @@ describe("counting the app's update checks", () => {
 
   it("answers the same when the counter is broken", async () => {
     const plain = await env.ASSETS.fetch(new Request(ORIGIN + LATEST_PATH));
-    const rejecting = { ...env, DAILY_COUNT: { getByName: () => ({ add: () => Promise.reject(new Error("overloaded")) }) } } as unknown as Env;
+    const rejecting = { ...env, ...uncapped, DAILY_COUNT: { getByName: () => ({ add: () => Promise.reject(new Error("overloaded")) }) } } as unknown as Env;
     for (const bindings of [broken, rejecting]) {
       const res = await ask(asApp(), LATEST_PATH, bindings);
       expect(res.status).toBe(200);
@@ -99,8 +100,19 @@ describe("counting the app's update checks", () => {
     }
   });
 
+  it("stops counting past the cap, still answers, and never says who asked", async () => {
+    const keys: string[] = [];
+    const full = { ...env, CHECK_LIMITER: { limit: async ({ key }: { key: string }) => (keys.push(key), { success: keys.length <= 2 }) } } as unknown as Env;
+    for (const ip of ["203.0.113.1", "203.0.113.2", "203.0.113.3"]) expect((await ask(asApp({ "cf-connecting-ip": ip }), LATEST_PATH, full)).status).toBe(200);
+    expect(await held()).toEqual({ [today()]: 2 });
+    expect(new Set(keys)).toEqual(new Set(["update-checks"]));
+    // The real binding has the same cap as wrangler.jsonc.
+    for (let i = 0; i < 40; i++) await ask(asApp(), LATEST_PATH, env);
+    expect((await held())[today()]).toBeLessThanOrEqual(2 + 30);
+  });
+
   it("never waits for the count", async () => {
-    const stuck = { ...env, DAILY_COUNT: { getByName: () => ({ add: () => new Promise(() => {}) }) } } as unknown as Env;
+    const stuck = { ...env, ...uncapped, DAILY_COUNT: { getByName: () => ({ add: () => new Promise(() => {}) }) } } as unknown as Env;
     const res = await worker.fetch(new Request(ORIGIN + LATEST_PATH, asApp()) as Parameters<typeof worker.fetch>[0], stuck, createExecutionContext());
     expect(res.status).toBe(200);
   });

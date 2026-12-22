@@ -14,5 +14,6 @@ describe("worker scaffold", () => {
     expect(env.REPORTS).toBeDefined();
     expect(typeof env.UPLOAD_LIMITER.limit).toBe("function");
     expect(typeof env.UNLOCK_LIMITER.limit).toBe("function");
+    expect(typeof env.CHECK_LIMITER.limit).toBe("function");
   });
 });

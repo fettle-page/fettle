@@ -56,7 +56,10 @@ export async function latestVersion(request: Request, env: Env, ctx: ExecutionCo
 
 async function countUpdateCheck(env: Env): Promise<void> {
   try {
-    await updateChecks(env).add();
+    // One limit for everybody, so no address is looked at: a flood of false checks can't use up the Durable Objects' daily allowance,
+    // which uploads and passwords need too.
+    const { success } = await env.CHECK_LIMITER.limit({ key: "update-checks" });
+    if (success) await updateChecks(env).add();
   } catch {
     // Not logged: a log line would be a record of this request. If the counter stays broken, the hourly run fails and Cron Events shows it.
   }

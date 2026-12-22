@@ -66,7 +66,7 @@ const en: Pages = {
       {
         h: "This website",
         p: [
-          "No cookies, no tracking pixels, and no third-party fonts or scripts: everything loads from this site. We don't count or track visits to this site. What our server does count is listed above.",
+          "No cookies, no tracking pixels, and no third-party fonts or scripts: everything loads from this site. Nothing on this site counts or tracks your visit. Cloudflare, which hosts it, keeps its own traffic totals, such as requests per page, country and kind of browser, and we can see those totals. What our own server counts is listed above.",
           "If you open a password-protected receipt, your browser keeps a 24-hour pass in its local storage, so you don't have to type the password again. If you pick a theme (light, dark or OLED), it remembers that too. Nothing else is stored in your browser.",
         ],
       },
@@ -223,7 +223,7 @@ const it: Pages = {
       {
         h: "Questo sito",
         p: [
-          "Niente cookie, niente pixel di tracciamento, e nessun font o script di terze parti: tutto viene caricato da questo sito. Non contiamo e non tracciamo le visite a questo sito. Quello che il nostro server conta è elencato qui sopra.",
+          "Niente cookie, niente pixel di tracciamento, e nessun font o script di terze parti: tutto viene caricato da questo sito. Niente in questo sito conta o traccia la tua visita. Cloudflare, che lo ospita, tiene i propri totali sul traffico, per esempio le richieste per pagina, paese e tipo di browser, e noi possiamo vedere quei totali. Quello che conta il nostro server è elencato qui sopra.",
           "Se apri uno scontrino protetto da password, il browser conserva un permesso di 24 ore nella sua memoria locale, così non devi riscrivere la password. Se scegli un tema (chiaro, scuro o OLED), ricorda anche quello. Nient'altro viene salvato nel browser.",
         ],
       },

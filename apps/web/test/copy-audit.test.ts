@@ -117,9 +117,9 @@ describe("the privacy page's counting", () => {
 
   it("claims no analytics only for visits to the site, there and in the README", () => {
     const site = (locale: "en" | "it") => pages(locale).privacy.sections[3]!.p.join(" ");
-    expect(site("en")).toContain("We don't count or track visits to this site");
+    expect(site("en")).toContain("Cloudflare, which hosts it, keeps its own traffic totals");
     expect(site("en")).not.toMatch(/no analytics/i);
-    expect(site("it")).toContain("Non contiamo e non tracciamo le visite a questo sito");
+    expect(site("it")).toContain("Cloudflare, che lo ospita, tiene i propri totali sul traffico");
     expect(site("it")).not.toMatch(/niente statistiche/i);
     expect(readFileSync(new URL("../../../README.md", import.meta.url), "utf8")).not.toMatch(/no analytics/i);
   });

@@ -45,7 +45,7 @@ const en: Pages = {
         p: [
           "Fettle checks your PC on your PC. It sends nothing anywhere by itself. The one automatic request is the update check: by default once a day (you can choose every hour or every week), it asks this website for the latest version number, sending nothing about your PC. You can turn it off in the settings.",
           "It reads what Windows already knows about the PC: maker, model and parts, disks, battery, memory, Windows and its updates, startup apps, graphics, devices with a problem, recent blue screens and sudden shutdowns, and the network adapter in use with its speed.",
-          "Serial numbers, the PC's name, your Windows username, your name and email address, the work or school domain the PC belongs to, MAC and IP addresses, network names, the names of servers on your network and the names you gave your devices never appear on receipts, in saved files or in share links. If you like, the app can show the PC's name and serial numbers on your own screen. Product keys are never read at all.",
+          "Serial numbers, the PC's name, your Windows username, your name and email address, the work or school domain the PC belongs to, MAC and IP addresses, network names, the names of servers on your network and the names you gave your phone, printers or Bluetooth devices never appear on receipts, in saved files or in share links. If you like, the app can show the PC's name and serial numbers on your own screen. Product keys are never read at all.",
         ],
       },
       {
@@ -66,7 +66,7 @@ const en: Pages = {
       {
         h: "This website",
         p: [
-          "No cookies, no tracking pixels, and no third-party fonts or scripts: everything loads from this site. Nothing on this site counts or tracks your visit. Cloudflare, which hosts it, keeps its own traffic totals, such as requests per page, country and kind of browser, and we can see those totals. What our own server counts is listed above.",
+          "No cookies, no tracking pixels, and no third-party fonts or scripts: everything loads from this site. Apart from the limits above, nothing on this site counts or tracks your visit. Cloudflare, which hosts it, keeps its own traffic totals, such as requests per page, country and kind of browser, and we can see those totals. What our own server counts is listed above.",
           "If you open a password-protected receipt, your browser keeps a 24-hour pass in its local storage, so you don't have to type the password again. If you pick a theme (light, dark or OLED), it remembers that too. Nothing else is stored in your browser.",
         ],
       },
@@ -202,7 +202,7 @@ const it: Pages = {
         p: [
           "Fettle controlla il tuo PC sul tuo PC. Non invia nulla da solo. L'unica richiesta automatica è il controllo degli aggiornamenti: di norma una volta al giorno (puoi scegliere ogni ora o ogni settimana), chiede a questo sito il numero dell'ultima versione, senza inviare alcuna informazione sul tuo PC. Puoi disattivarlo nelle impostazioni.",
           "Legge quello che Windows sa già del PC: marca, modello e componenti, dischi, batteria, memoria, Windows e i suoi aggiornamenti, app di avvio, grafica, dispositivi con un problema, schermate blu e spegnimenti improvvisi recenti, e la scheda di rete in uso con la sua velocità.",
-          "Numeri di serie, nome del PC, nome utente di Windows, il tuo nome e il tuo indirizzo email, il dominio aziendale o scolastico del PC, indirizzi MAC e IP, nomi delle reti, nomi dei server della tua rete e nomi che hai dato ai tuoi dispositivi non compaiono mai negli scontrini, nei file salvati o nei link condivisi. Se vuoi, l'app può mostrare il nome del PC e i numeri di serie sul tuo schermo. I codici Product Key non vengono mai letti.",
+          "Numeri di serie, nome del PC, nome utente di Windows, il tuo nome e il tuo indirizzo email, il dominio aziendale o scolastico del PC, indirizzi MAC e IP, nomi delle reti, nomi dei server della tua rete e nomi che hai dato a telefono, stampanti o dispositivi Bluetooth non compaiono mai negli scontrini, nei file salvati o nei link condivisi. Se vuoi, l'app può mostrare il nome del PC e i numeri di serie sul tuo schermo. I codici Product Key non vengono mai letti.",
         ],
       },
       {
@@ -223,7 +223,7 @@ const it: Pages = {
       {
         h: "Questo sito",
         p: [
-          "Niente cookie, niente pixel di tracciamento, e nessun font o script di terze parti: tutto viene caricato da questo sito. Niente in questo sito conta o traccia la tua visita. Cloudflare, che lo ospita, tiene i propri totali sul traffico, per esempio le richieste per pagina, paese e tipo di browser, e noi possiamo vedere quei totali. Quello che conta il nostro server è elencato qui sopra.",
+          "Niente cookie, niente pixel di tracciamento, e nessun font o script di terze parti: tutto viene caricato da questo sito. A parte i limiti descritti sopra, niente in questo sito conta o traccia la tua visita. Cloudflare, che lo ospita, tiene i propri totali sul traffico, per esempio le richieste per pagina, paese e tipo di browser, e noi possiamo vedere quei totali. Quello che conta il nostro server è elencato qui sopra.",
           "Se apri uno scontrino protetto da password, il browser conserva un permesso di 24 ore nella sua memoria locale, così non devi riscrivere la password. Se scegli un tema (chiaro, scuro o OLED), ricorda anche quello. Nient'altro viene salvato nel browser.",
         ],
       },

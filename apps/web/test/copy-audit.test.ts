@@ -89,8 +89,8 @@ describe("what stays out of every receipt, file and link", () => {
   });
 
   it("covers the 1.2 checks: network names, and names people gave their devices", () => {
-    for (const item of ["MAC and IP addresses", "network names", "names you gave your devices"]) expect(privacy("en")).toContain(item);
-    for (const item of ["indirizzi MAC e IP", "nomi delle reti", "nomi che hai dato ai tuoi dispositivi"]) expect(privacy("it")).toContain(item);
+    for (const item of ["MAC and IP addresses", "network names", "names you gave your phone, printers or Bluetooth devices"]) expect(privacy("en")).toContain(item);
+    for (const item of ["indirizzi MAC e IP", "nomi delle reti", "nomi che hai dato a telefono, stampanti o dispositivi Bluetooth"]) expect(privacy("it")).toContain(item);
   });
 
   it("includes your name and email wherever the site sums it up", () => {
@@ -119,6 +119,9 @@ describe("the privacy page's counting", () => {
     const site = (locale: "en" | "it") => pages(locale).privacy.sections[3]!.p.join(" ");
     expect(site("en")).toContain("Cloudflare, which hosts it, keeps its own traffic totals");
     expect(site("en")).not.toMatch(/no analytics/i);
+    // Share page views are counted per address for a minute, and the section before says so.
+    expect(site("en")).toContain("Apart from the limits above, nothing on this site counts or tracks your visit");
+    expect(site("it")).toContain("A parte i limiti descritti sopra, niente in questo sito conta o traccia la tua visita");
     expect(site("it")).toContain("Cloudflare, che lo ospita, tiene i propri totali sul traffico");
     expect(site("it")).not.toMatch(/niente statistiche/i);
     expect(readFileSync(new URL("../../../README.md", import.meta.url), "utf8")).not.toMatch(/no analytics/i);

@@ -424,6 +424,27 @@ mod tests {
         assert_eq!(at(px0 + (px1 - px0) * 3 / 4, py0 + (py1 - py0) * 3 / 4), 0xFFFFFF);
     }
 
+    /// The full receipt's pages as pictures, and as a PDF, to look at:
+    /// `FETTLE_SHOTS=<folder> cargo test -p fettle-windows -- --ignored save_the_full`.
+    #[test]
+    #[ignore]
+    fn save_the_full_receipts_pages() {
+        use crate::print::layout::tests::{everything_model, full_letterhead};
+        let dir = std::path::PathBuf::from(std::env::var("FETTLE_SHOTS").expect("FETTLE_SHOTS"));
+        for (name, lang) in [("en", Locale::En), ("it", Locale::It)] {
+            let (model, mut head) = (everything_model(lang), full_letterhead());
+            if lang == Locale::It {
+                (head.client_label, head.notes_label) = ("Cliente".into(), "Note".into());
+            }
+            for (i, ops) in crate::print::layout::pages(&model, PageSize::A4, &head).iter().enumerate() {
+                let (w, h, px) = super::render_page(ops, PageSize::A4, 2.0);
+                let rgba: Vec<u8> = px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]).collect();
+                image::save_buffer(dir.join(format!("print-a4-{name}-page{}.png", i + 1)), &rgba, w as u32, h as u32, image::ExtendedColorType::Rgba8).unwrap();
+            }
+            std::fs::write(dir.join(format!("print-a4-{name}.pdf")), crate::print::pdf::render(&model, PageSize::A4, &head).unwrap()).unwrap();
+        }
+    }
+
     #[test]
     fn the_summary_and_the_footer_are_inked_and_the_margins_stay_white() {
         let model = crate::print::layout::tests::dump_model(Locale::It);

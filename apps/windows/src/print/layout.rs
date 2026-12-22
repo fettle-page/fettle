@@ -121,13 +121,14 @@ struct Block {
     ops: Vec<Op>,
 }
 
-/// Word-wraps to `cols` characters; long unbroken names wrap anywhere, never past the paper.
+/// Word-wraps to `cols` characters; long unbroken names wrap anywhere, never past the paper. A
+/// no-break space holds its words together, and prints as a space.
 pub fn wrap(text: &str, cols: usize) -> Vec<String> {
     let cols = cols.max(1);
     let mut lines = Vec::new();
     let mut cur = String::new();
-    for word in text.split_whitespace() {
-        let mut word = word.to_string();
+    for word in text.split(|c: char| c.is_whitespace() && c != '\u{a0}').filter(|w| !w.is_empty()) {
+        let mut word = word.replace('\u{a0}', " ");
         while word.chars().count() > cols {
             if !cur.is_empty() {
                 lines.push(std::mem::take(&mut cur));
@@ -207,7 +208,7 @@ fn baseline(line: usize) -> f32 {
 fn kv_block(c: &Col, r: &DetailRow, dx: f32, width: f32) -> Block {
     let cols = Col::cols(width);
     let value_cols = ((cols as f32 * 0.78) as usize).max(8);
-    let values = wrap(&r.value, value_cols);
+    let values = wrap(&crate::copy::whole_asides(&r.value), value_cols);
     let first_cols = values[0].chars().count();
     // A label too long for the row wraps too, leaving room for the value and a short leader.
     let labels = wrap(&r.label, cols.saturating_sub(first_cols + 3).max(8));
@@ -268,18 +269,24 @@ fn tag(level: Level, text: &str, right: f32, top: f32) -> (f32, Vec<Op>) {
 const INDENT: f32 = 2.0 * CH;
 const GAP: f32 = 4.0 * CH;
 
+/// A group's title from `dx`, on as many lines as `width` needs (a device's name can be long), and
+/// the height it takes. Nothing for a group without one.
+fn group_title(c: &Col, g: &DetailGroup, dx: f32, y: f32, width: f32) -> (f32, Vec<Op>) {
+    let Some(t) = &g.title else { return (0.0, Vec::new()) };
+    let lines = wrap(t, Col::cols(width));
+    let ops = lines.iter().enumerate().map(|(i, l)| Op::Text { x: c.x0 + dx, y: y + baseline(i), face: Face::MonoBold, size: SIZE, text: l.clone(), colour: INK, spacing: 0.0 }).collect();
+    (lines.len() as f32 * LH + 2.0, ops)
+}
+
 fn has_content(g: &DetailGroup) -> bool {
     !g.rows.is_empty() || g.title.is_some()
 }
 
 /// A small group (a drive's free space): its title and rows down one column, `width` wide from `dx`.
 fn stacked(c: &Col, g: &DetailGroup, dx: f32, width: f32) -> (f32, Vec<Op>) {
-    let mut ops = Vec::new();
     let mut y = 4.0;
-    if let Some(t) = &g.title {
-        ops.push(Op::Text { x: c.x0 + dx, y: y + baseline(0), face: Face::MonoBold, size: SIZE, text: t.clone(), colour: INK, spacing: 0.0 });
-        y += LH + 2.0;
-    }
+    let (title_h, mut ops) = group_title(c, g, dx, y, width);
+    y += title_h;
     for r in &g.rows {
         let b = kv_block(c, r, dx, width);
         ops.extend(b.ops.into_iter().map(|op| op.shifted(y)));
@@ -290,12 +297,9 @@ fn stacked(c: &Col, g: &DetailGroup, dx: f32, width: f32) -> (f32, Vec<Op>) {
 
 /// A bigger group: its title, then its rows two to a line.
 fn two_columns(c: &Col, g: &DetailGroup, col_w: f32) -> (f32, Vec<Op>) {
-    let mut ops = Vec::new();
     let mut y = 4.0;
-    if let Some(t) = &g.title {
-        ops.push(Op::Text { x: c.x0 + INDENT, y: y + baseline(0), face: Face::MonoBold, size: SIZE, text: t.clone(), colour: INK, spacing: 0.0 });
-        y += LH + 2.0;
-    }
+    let (title_h, mut ops) = group_title(c, g, INDENT, y, c.w - INDENT);
+    y += title_h;
     for pair in g.rows.chunks(2) {
         let mut h: f32 = 0.0;
         for (k, r) in pair.iter().enumerate() {
@@ -585,7 +589,8 @@ fn split(b: Block, room: f32) -> Vec<Block> {
 
 /// The blocks on pages, each at its y between `top` and `bottom`. Space between sections never starts
 /// a page. The last block is the footer: when it alone won't fit, the empty space between sections on
-/// that page is taken back first, so it isn't left on a page of its own.
+/// that page is taken back first, so it isn't left on a page of its own. When that isn't enough, the
+/// last section goes to the next page with it.
 fn place(blocks: Vec<Block>, top: f32, bottom: f32) -> Vec<Vec<(f32, Block)>> {
     let mut laid: Vec<Vec<(f32, Block)>> = vec![Vec::new()];
     let mut y = top;
@@ -607,8 +612,18 @@ fn place(blocks: Vec<Block>, top: f32, bottom: f32) -> Vec<Vec<(f32, Block)>> {
             }
         }
         if y + b.h > bottom && !page.is_empty() {
-            laid.push(Vec::new());
-            y = top;
+            let mut next = Vec::new();
+            let gap = page.iter().rposition(|(_, b)| b.ops.is_empty()).filter(|_| i + 1 == count);
+            if let Some(gap) = gap
+                && let Some(&(start, _)) = page.get(gap + 1)
+                && top + (y - start) + b.h <= bottom
+            {
+                next = page.split_off(gap + 1).into_iter().map(|(at, b)| (at - start + top, b)).collect();
+                y = top + (y - start);
+            } else {
+                y = top;
+            }
+            laid.push(next);
         }
         let h = b.h;
         laid.last_mut().expect("a page").push((y, b));
@@ -941,6 +956,88 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_long_group_title_wraps_inside_its_column() {
+        let device = "Example Multifunction Biometric Sensor and Secure Element Controller for Business Notebooks (Synthetic Test Device Revision 1234)";
+        let row = |label: &str| DetailRow { label: label.into(), value: "driver mancante (codice 28)".into() };
+        let mut m = dump_model(Locale::It);
+        // Two small groups side by side, then a big one across the page.
+        m.sections[0].details = vec![
+            DetailGroup { title: Some(device.into()), rows: vec![row("Problema")] },
+            DetailGroup { title: Some("x".repeat(128)), rows: vec![row("Problema")] },
+            DetailGroup { title: Some(device.into()), rows: vec![row("a"), row("b"), row("c")] },
+        ];
+        for size in [PageSize::A4, PageSize::Letter] {
+            let pages = pages(&m, size);
+            let col_w = (size.points().0 - 2.0 * MARGIN - INDENT - GAP) / 2.0;
+            for op in pages.iter().flatten() {
+                let Some((left, right)) = right_edge(op) else { continue };
+                assert!(right <= size.points().0 - MARGIN + 0.5, "{op:?} runs past the margin");
+                if let Op::Text { text, face: Face::MonoBold, .. } = op
+                    && text.starts_with("Example")
+                    && right > MARGIN + INDENT + col_w + 0.5
+                {
+                    assert!((left - MARGIN - INDENT).abs() < 0.5 && text.len() > 70, "{op:?} runs into the next column");
+                }
+            }
+            let printed = pages.iter().flat_map(|p| texts(p)).collect::<Vec<_>>().join(" ");
+            for word in device.split_whitespace() {
+                assert!(printed.matches(word).count() >= 2, "{word}");
+            }
+        }
+    }
+
+    /// A laptop with something to say in every section, and long names in the new ones.
+    pub(crate) fn everything_model(lang: Locale) -> ReceiptModel {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/fettle-receipt/tests/parity/cases/dump-checks-laptop-user-1791800000.json");
+        let mut case: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let facts = &mut case["report"]["facts"];
+        facts["devices"]["data"]["items"] = serde_json::json!([
+            { "class": null, "code": 28, "name": "PCI Simple Communications Controller" },
+            { "class": "WPD", "code": 10, "name": null },
+            { "class": "Biometric", "code": 43, "name": "Example Multifunction Biometric Sensor and Secure Element Controller for Business Notebooks (Synthetic Device, Rev. 1234)" },
+            { "class": "USB", "code": 14, "name": "Example USB Hub" },
+            { "class": "Net", "code": 52, "name": "Example_Unbroken_Device_Name_Without_Any_Spaces_0123456789_ABCDEFGHIJKLMNOPQRSTUVWXYZ" },
+        ]);
+        facts["crashes"]["data"] = serde_json::json!({ "blue_screens": 2, "unexpected_shutdowns": 1, "last": "2026-10-09", "days": 30 });
+        facts["network"]["data"]["adapters"] = serde_json::json!([
+            { "kind": "ethernet", "link_mbps": 100, "name": "Example PCIe 2.5 Gigabit Ethernet Family Controller for Business Notebooks" },
+            { "kind": "wifi", "link_mbps": 867, "name": "Example Wi-Fi 6E AX999 160MHz Wireless Network Adapter" },
+        ]);
+        receipt_for(&serde_json::from_value(case["report"].clone()).unwrap(), lang, Zone::Utc).expect("a receipt").1
+    }
+
+    #[test]
+    fn a_receipt_with_everything_prints_whole_in_both_languages() {
+        for lang in [Locale::En, Locale::It] {
+            let m = everything_model(lang);
+            let first_line = |s: &fettle_receipt::ModelSection| wrap(&s.lines[0].headline, 60)[0].split(' ').take(3).collect::<Vec<_>>().join(" ");
+            for size in [PageSize::A4, PageSize::Letter].into_iter().chain((400..900).step_by(9).map(|h| PageSize::Custom(595.0, h as f32))) {
+                let pages = super::pages(&m, size, &full_letterhead());
+                if matches!(size, PageSize::A4 | PageSize::Letter) {
+                    assert!(pages.len() <= 4, "{lang:?} {size:?}: {} pages", pages.len());
+                    // The footer never has a page to itself.
+                    let last = texts(pages.last().unwrap());
+                    assert!(last.iter().any(|t| t == "867 Mb/s"), "{lang:?} {size:?}: {last:?}");
+                }
+                for (left, right) in pages.iter().flatten().filter_map(right_edge) {
+                    assert!(left >= MARGIN - 0.5 && right <= size.points().0 - MARGIN + 0.5, "{lang:?} {size:?}: {left}..{right}");
+                }
+                // No section's title is parted from its first line.
+                for s in &m.sections {
+                    let title = s.title.to_uppercase();
+                    let page = pages.iter().find(|p| texts(p).contains(&title)).unwrap_or_else(|| panic!("{title} not printed"));
+                    let after: Vec<String> = texts(page).into_iter().skip_while(|t| *t != title).collect();
+                    assert!(after.iter().any(|t| t.starts_with(&first_line(s))), "{lang:?} {size:?}: {title} without its line");
+                }
+            }
+            // The cable's next step is on paper, and no line ends in "(code".
+            let printed: Vec<String> = super::pages(&m, PageSize::A4, &full_letterhead()).iter().flat_map(|p| texts(p)).collect();
+            assert!(printed.iter().any(|t| t == if lang == Locale::It { "Prova prima con un altro cavo." } else { "Try another cable first." }), "{printed:?}");
+            assert!(!printed.iter().any(|t| t.ends_with("(code") || t.ends_with("(codice")), "{printed:?}");
+        }
+    }
+
+    #[test]
     fn a_sections_last_line_stays_with_its_numbers() {
         let m = grouped_model();
         let last = m.sections[0].lines.last().unwrap().headline.clone();
@@ -1019,7 +1116,7 @@ pub(crate) mod tests {
         assert_eq!(laid[0].iter().filter(|(_, b)| b.ops.is_empty()).count(), 2);
     }
 
-    fn full_letterhead() -> Letterhead {
+    pub(crate) fn full_letterhead() -> Letterhead {
         Letterhead {
             business: "Example Repairs Ltd".into(),
             name: "Alex Sample".into(),

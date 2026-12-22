@@ -15,6 +15,9 @@ const SAME_CRASH: i64 = 10 * 60;
 
 const DAY: i64 = 86400;
 
+/// The stop code some PCs log when the power button is held down: a shutdown, with no blue screen.
+const POWER_BUTTON_HELD: u32 = 0x1c8;
+
 /// The only two events the scan reads, by ID.
 pub const KERNEL_POWER: u32 = 41;
 pub const BUGCHECK_REPORT: u32 = 1001;
@@ -39,14 +42,24 @@ pub struct CrashEvent {
 }
 
 /// Every 41 counts once: as a blue screen with a stop code or a 1001 near it, as a sudden shutdown
-/// otherwise. A 1001 counts only when no 41 is near it.
+/// otherwise. A 1001 counts only when no 41 is near it and it isn't the late report of a stop code.
 pub fn crashes(log: &CrashLog, now: i64) -> Crashes {
     let recent = |id: u32| log.events.iter().filter(move |e| e.id == id && (now - WINDOW_DAYS * DAY..=now).contains(&e.time)).collect::<Vec<_>>();
     let (starts, reports) = (recent(KERNEL_POWER), recent(BUGCHECK_REPORT));
     let near = |a: &CrashEvent, others: &[&CrashEvent]| others.iter().any(|b| (a.time - b.time).abs() <= SAME_CRASH);
 
-    let (blue, sudden): (Vec<&CrashEvent>, Vec<&CrashEvent>) = starts.iter().copied().partition(|e| e.bugcheck != 0 || near(e, &reports));
-    let unpaired: Vec<&CrashEvent> = reports.iter().copied().filter(|e| !near(e, &starts)).collect();
+    let (blue, sudden): (Vec<&CrashEvent>, Vec<&CrashEvent>) = starts.iter().copied().partition(|e| e.bugcheck != POWER_BUTTON_HELD && (e.bugcheck != 0 || near(e, &reports)));
+    let mut unpaired: Vec<&CrashEvent> = reports.iter().copied().filter(|e| !near(e, &starts)).collect();
+    // Writing the dump can take a while, so the report can come late: the first one after a stop code
+    // that has none yet is about that same crash.
+    unpaired.sort_by_key(|e| e.time);
+    let mut reported: Vec<i64> = Vec::new();
+    unpaired.retain(|report| {
+        let before = starts.iter().filter(|s| s.time < report.time).max_by_key(|s| s.time);
+        let late = before.filter(|s| s.bugcheck != 0 && report.time - s.time <= DAY && !near(s, &reports) && !reported.contains(&s.time));
+        reported.extend(late.map(|s| s.time));
+        late.is_none()
+    });
     let last = blue.iter().chain(&sudden).chain(&unpaired).max_by_key(|e| e.time);
     Crashes {
         blue_screens: (blue.len() + unpaired.len()) as u32,
@@ -93,6 +106,29 @@ mod tests {
         assert_eq!(count(&[(1001, t, 0)]), (1, 0, Some(t)));
         let later = t + 10 * MINUTE + 1;
         assert_eq!(count(&[(41, t, 0), (1001, later, 0)]), (1, 1, Some(later)));
+    }
+
+    #[test]
+    fn a_late_report_belongs_to_the_blue_screen_before_it() {
+        let t = NOW - 5 * DAY;
+        let late = t + 11 * MINUTE;
+        assert_eq!(count(&[(41, t, 0x9f), (1001, late, 0)]), (1, 0, Some(t)));
+        // Already reported: the second one is another crash.
+        assert_eq!(count(&[(41, t, 0x9f), (1001, t + 30, 0), (1001, late, 0)]), (2, 0, Some(late)));
+        // Two reports after one blue screen can't both be about it.
+        assert_eq!(count(&[(41, t, 0x9f), (1001, late, 0), (1001, late + 60 * MINUTE, 0)]), (2, 0, Some(late + 60 * MINUTE)));
+        // Another start in between, or more than a day: not the same crash.
+        assert_eq!(count(&[(41, t, 0x9f), (41, t + 60 * MINUTE, 0), (1001, t + 120 * MINUTE, 0)]), (2, 1, Some(t + 120 * MINUTE)));
+        assert_eq!(count(&[(41, t, 0x9f), (1001, t + DAY + 1, 0)]), (2, 0, Some(t + DAY + 1)));
+    }
+
+    // Some PCs log a stop code when the power button is held down; no blue screen was shown.
+    #[test]
+    fn holding_the_power_button_is_a_sudden_shutdown() {
+        let t = NOW - 5 * DAY;
+        assert_eq!(count(&[(41, t, 0x1c8)]), (0, 1, Some(t)));
+        assert_eq!(count(&[(41, t, 0x1c8), (1001, t + 30, 0)]), (0, 1, Some(t)));
+        assert_eq!(count(&[(41, t, 0x1c8), (1001, t + 11 * MINUTE, 0)]), (0, 1, Some(t)));
     }
 
     #[test]

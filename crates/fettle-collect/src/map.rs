@@ -614,6 +614,10 @@ const NAMED_BY_MAKER: [&str; 9] = ["PCI", "USB", "ACPI", "HDAUDIO", "HID", "SCSI
 /// Classes whose devices people name themselves ("Mario's iPhone", "Office printer").
 const NAMED_BY_PEOPLE: [&str; 4] = ["WPD", "Bluetooth", "Printer", "PrintQueue"];
 
+/// Classes a USB device's own name may still show in. Windows shows that name, which on a phone can be
+/// its owner's, when it has no driver for the device (then the class is missing) or the class uses it.
+const NAMED_BY_DEVICE: [&str; 5] = ["Unknown", "Image", "Camera", "DiskDrive", "Volume"];
+
 /// The instance ID only decides whether the name can be shown; it never goes any further.
 fn devices(rows: &Value) -> Option<Devices> {
     let mut items: Vec<DeviceProblem> = Vec::new();
@@ -623,7 +627,9 @@ fn devices(rows: &Value) -> Option<Devices> {
         let bus = str_of(row, "PNPDeviceID").and_then(|id| id.split_once('\\')).map(|(bus, _)| bus);
         let named_by_maker = bus.is_some_and(|b| NAMED_BY_MAKER.iter().any(|n| n.eq_ignore_ascii_case(b)));
         let named_by_people = class.as_deref().is_some_and(|c| NAMED_BY_PEOPLE.iter().any(|n| n.eq_ignore_ascii_case(c)));
-        let item = DeviceProblem { name: text_of(row, "Name").filter(|_| named_by_maker && !named_by_people), class, code };
+        let usb = bus.is_some_and(|b| b.eq_ignore_ascii_case("USB") || b.eq_ignore_ascii_case("USBSTOR"));
+        let named_by_device = usb && class.as_deref().is_none_or(|c| NAMED_BY_DEVICE.iter().any(|n| n.eq_ignore_ascii_case(c)));
+        let item = DeviceProblem { name: text_of(row, "Name").filter(|_| named_by_maker && !named_by_people && !named_by_device), class, code };
         if !items.contains(&item) {
             items.push(item);
         }
@@ -722,6 +728,14 @@ mod tests {
         for class in ["WPD", "wpd", "Bluetooth", "Printer", "PrintQueue"] {
             assert_eq!(name(json!(class), r"USB\FAKE\1"), None, "{class}");
         }
+        // Without a driver, a USB device's name is what the device calls itself, and a phone says its owner's.
+        for class in [Value::Null, json!(""), json!("Unknown"), json!("Image"), json!("camera"), json!("DiskDrive"), json!("Volume")] {
+            for id in ["USB", "usb", "USBSTOR"] {
+                assert_eq!(name(class.clone(), &format!(r"{id}\FAKE\1")), None, "{id} {class}");
+            }
+        }
+        assert!(name(Value::Null, r"PCI\FAKE\1").is_some());
+        assert!(name(json!("Net"), r"USB\FAKE\1").is_some());
         // No instance ID to judge by: only the class.
         let item = &device_items(json!([{ "Name": "Mario's thing", "PNPClass": "Net", "ConfigManagerErrorCode": 10 }]))[0];
         assert_eq!((item.name.as_deref(), item.class.as_deref(), item.code), (None, Some("Net"), 10));

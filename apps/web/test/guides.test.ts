@@ -84,6 +84,29 @@ describe("a link inside a guide", () => {
   });
 });
 
+describe("the 1.2 guides", () => {
+  const added = ["used-laptop", "blue-screens", "device-problems"];
+
+  it("are listed", () => {
+    for (const slug of added) expect(guides.map((g) => g.slug)).toContain(slug);
+  });
+
+  // Useful without Fettle: only the last section, its heading included, may name it.
+  it.each(added)("%s names Fettle only in its last section, in each language", (slug) => {
+    const g = guides.find((guide) => guide.slug === slug)!;
+    for (const c of [g.en, g.it]) {
+      expect(JSON.stringify([c.description, c.summary, c.h1, c.intro, c.sections.slice(0, -1)])).not.toContain("Fettle");
+      expect(JSON.stringify(c.sections.at(-1))).toContain("Fettle");
+    }
+  });
+
+  it("say that a power cut or the power button looks the same as a sudden shutdown", () => {
+    const g = guides.find((guide) => guide.slug === "blue-screens")!;
+    expect(JSON.stringify(g.en.sections)).toMatch(/power cut[^.]*power button[^.]*look the same/);
+    expect(JSON.stringify(g.it.sections)).toMatch(/mancanza di corrente[^.]*pulsante di accensione[^.]*uguali/);
+  });
+});
+
 describe("the footer", () => {
   it("links to the guides in each language", () => {
     expect(footLinks(page("index.html"))).toContain('<a href="/guides">Guides</a>');

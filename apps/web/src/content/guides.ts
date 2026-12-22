@@ -6,6 +6,9 @@ import windows10Updates from "./guides/windows-10-updates.ts";
 import diskHealth from "./guides/disk-health.ts";
 import batteryHealth from "./guides/battery-health.ts";
 import windows11Ready from "./guides/windows-11-ready.ts";
+import usedLaptop from "./guides/used-laptop.ts";
+import blueScreens from "./guides/blue-screens.ts";
+import deviceProblems from "./guides/device-problems.ts";
 
 /**
  * A part of a guide: a heading, paragraphs, then (optionally) numbered steps and a link of its own.
@@ -29,7 +32,7 @@ export type GuideCopy = {
 
 export type Guide = { slug: string } & Record<Locale, GuideCopy>;
 
-export const guides: Guide[] = [windows10Updates, diskHealth, batteryHealth, windows11Ready];
+export const guides: Guide[] = [windows10Updates, diskHealth, batteryHealth, windows11Ready, usedLaptop, blueScreens, deviceProblems];
 
 /** The guides page itself, and the links at the end of each guide. */
 export const guidesPage: Record<Locale, { title: string; description: string; kicker: string; h1: string; intro: string; download: string; back: string }> = {

@@ -1,5 +1,6 @@
 // Windows support end dates, copied from Microsoft's lifecycle pages on 2026-10-07 (LTSC 2024, LTSB 2015/2016,
-// IoT LTSC 2019 and IoT Enterprise added from them on 2026-10-11).
+// IoT LTSC 2019 and IoT Enterprise added from them on 2026-10-11). All rechecked against Microsoft's
+// pages on 2026-12-22: they still match.
 // Each date is Microsoft's "End Date" as an instant (they list e.g. "10/14/2026 6:59:59 AM",
 // which is the last second of 13 Oct in Redmond). Update with each Fettle release.
 

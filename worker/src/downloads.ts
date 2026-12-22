@@ -10,6 +10,7 @@
 // Before the first hourly run (or if someone deletes it) the object is missing; then the first page that finds nothing asks GitHub in
 // the background (only one request at a time per isolate: Workers can't share one request's promise with another) and stores the answer.
 import { release } from "@fettle/web/release";
+import type { FileDownloads } from "./stats.ts";
 
 /** The pages with a download count (apps/web DownloadCount.astro); wrangler.jsonc runs the Worker first on them. */
 export const DOWNLOAD_PAGES = new Set(["/", "/it", "/download", "/it/download"]);
@@ -111,18 +112,20 @@ async function lookUp(env: Env, ctx?: ExecutionContext): Promise<number | null |
 
 /**
  * Asks GitHub and stores the count for every isolate. Run hourly by the Cron Trigger, and by a page
- * that found nothing stored. When GitHub fails, the stored count stays as it was and this says false.
+ * that found nothing stored. When GitHub fails, the stored count stays as it was and this says null; otherwise it
+ * returns the numbers per file, for the daily record (stats.ts).
  */
-export async function refreshDownloadCount(env: Env): Promise<boolean> {
-  const count = await askGitHub(env);
-  if (count === null) {
+export async function refreshDownloadCount(env: Env): Promise<FileDownloads | null> {
+  const files = await askGitHub(env);
+  if (files === null) {
     failedAt = Date.now();
-    return false;
+    return null;
   }
+  const count = Object.values(files).flatMap((names) => Object.values(names)).reduce((sum, n) => sum + n, 0);
   remember(count);
   await env.REPORTS.put(COUNT_KEY, JSON.stringify({ count, at: new Date().toISOString() }), { httpMetadata: { contentType: "application/json" } });
   await cache(count);
-  return true;
+  return files;
 }
 
 function releasesUrl(): string | null {
@@ -130,8 +133,8 @@ function releasesUrl(): string | null {
   return m ? `https://api.github.com/repos/${m[1]}/${m[2]}/releases?per_page=100` : null;
 }
 
-/** Installer and zip downloads of the published releases, or null when GitHub doesn't say. */
-async function askGitHub(env: Env): Promise<number | null> {
+/** Installer and zip downloads of the published releases, per tag and file name, or null when GitHub doesn't say. */
+async function askGitHub(env: Env): Promise<FileDownloads | null> {
   const url = releasesUrl();
   if (!url) return null;
   const headers: Record<string, string> = { "user-agent": "fettle.page", accept: "application/vnd.github+json" };
@@ -145,14 +148,15 @@ async function askGitHub(env: Env): Promise<number | null> {
     }
     const list: unknown = await res.json();
     if (!Array.isArray(list)) return null;
-    let count = 0;
+    const files: FileDownloads = {};
     for (const r of list) {
       if (!r || typeof r !== "object" || (r as { draft?: unknown }).draft) continue;
+      const tag = String((r as { tag_name?: unknown }).tag_name);
       for (const asset of ((r as { assets?: unknown }).assets as { name?: unknown; download_count?: unknown }[] | undefined) ?? []) {
-        if (typeof asset?.name === "string" && /\.(exe|zip)$/i.test(asset.name) && typeof asset.download_count === "number") count += asset.download_count;
+        if (typeof asset?.name === "string" && /\.(exe|zip)$/i.test(asset.name) && typeof asset.download_count === "number") (files[tag] ??= {})[asset.name] = asset.download_count;
       }
     }
-    return count;
+    return files;
   } catch (e) {
     console.log(JSON.stringify({ event: "download_count_failed", message: String(e).slice(0, 120) }));
     return null;

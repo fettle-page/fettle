@@ -13,10 +13,25 @@ One Cloudflare Worker serves the share links:
 
 It also fills in the download count on the home and download pages (`src/downloads.ts`): GitHub's own total for the installer and the zip of every published release. A Cron Trigger runs the Worker once an hour (at minute 17); it asks GitHub and stores the count in R2 as `site/download-count.json`. A page reads the count from its isolate's memory (read again from R2 in the background after 10 minutes), or else from its data centre's cache (the Cache API, where a page that read R2 leaves a copy for five minutes, so the data centre's other isolates find it in milliseconds), or else from R2, waiting 300 ms at most (the read then carries on in the background), and never waits on GitHub. If GitHub fails, the last stored count stays and that hourly run is marked failed in the Worker's Cron Events (an expired `GITHUB_TOKEN` shows up there). Before the first hourly run (or if someone deletes it) the object is missing; the first page that finds nothing then asks GitHub in the background and stores the answer, and its own line stays hidden. Visitors' browsers never contact GitHub, and nothing about visitors is stored.
 
+## Daily numbers
+
+Two small records show whether the app is really used over time (`src/stats.ts`):
+
+- **Update checks:** how many times per UTC day the app got `/app/latest.json`. The Worker runs first on that address, returns the static file's answer unchanged, and adds one in the background to that day's number in a Durable Object (`DailyCount`, one instance). Only successful GET requests whose User-Agent starts with `ureq/` (the app's HTTP library) count, so browsers and most bots don't. Nothing about the request is kept or logged: no address, country, User-Agent, version or time of day. It is a number of checks, not of people: the app asks once when first opened and then at most once a day by default (or hourly or weekly, if the user chose so).
+- **Downloads:** GitHub's total so far for each published release's installer and zip (tag, file name, number), from the answer the hourly run already gets for the download count. Checksums and drafts are left out, as in that count.
+
+The hourly run writes both to R2, one object per month: `site/stats/2026-12.json` holds `{ "days": { "2026-12-22": { "checks": 12, "downloads": { "v1.1.0": { "Fettle-Setup-1.1.0.exe": 5 } } } } }`. It stores totals, so running twice changes nothing. The first run after midnight UTC stores the finished day's last update checks, and only then does the Durable Object drop that day. A day's downloads are those of its last run (23:17 UTC). If GitHub fails, the update checks are still stored, and the other way round; the run is marked failed in Cron Events either way.
+
+No page or API shows the numbers. To read them, with `CLOUDFLARE_API_TOKEN` (Workers R2 Storage: Read is enough) and `CLOUDFLARE_ACCOUNT_ID` in the environment:
+
+```sh
+node worker/scripts/stats.mjs     # one line per day: update checks, downloads, and the change per file since the day before
+```
+
 ## How it stores things
 
 - **IDs** are one letter for the expiry (`w`, `m`, `y`) followed by 16 random characters.
-- **R2 keys** are `<expiry>/<id>`. The one other key, `site/download-count.json` (the download count), sits outside the report prefixes, so no report or lifecycle rule can touch it.
+- **R2 keys** are `<expiry>/<id>`. The other keys, `site/download-count.json` (the download count) and `site/stats/<month>.json` (the daily numbers), sit outside the report prefixes, so no report or lifecycle rule can touch them.
 - **Custom metadata** holds the expiry, a SHA-256 hash of the delete token and, for protected reports, a hash of the password: PBKDF2 over an HMAC-SHA256 of it keyed with the `PASSWORD_PEPPER` secret, marked `pwV: "2"`. Links made before 1.0.4 keep their plain PBKDF2 hash, with no `pwV`, and still open with it; any other `pwV` opens nothing (404). Neither the token nor the password is stored.
 - **Expiry** is checked by the Worker on every read; R2 lifecycle rules only clean up afterwards.
 - **URLs** are built from the request's own origin, so the code has no domain in it.
@@ -39,7 +54,7 @@ Uploads need the `ADDRESS_PEPPER` secret, and share passwords need `PASSWORD_PEP
 
 ## Cloudflare setup (done 2026-10-10)
 
-- R2 bucket `fettle-reports`, in the **EU jurisdiction** (shared receipts stay in EU data centres). Lifecycle rules delete `7d/` after 7 days, `30d/` after 30 days and `1y/` after 365 days. The Worker also refuses expired links on every read; the rules only clean up. Keep any new rule to those prefixes: `site/` holds the download count.
+- R2 bucket `fettle-reports`, in the **EU jurisdiction** (shared receipts stay in EU data centres). Lifecycle rules delete `7d/` after 7 days, `30d/` after 30 days and `1y/` after 365 days. The Worker also refuses expired links on every read; the rules only clean up. Keep any new rule to those prefixes: `site/` holds the download count and the daily numbers.
 - Rate limiters have their own `namespace_id`s (unique across the account). They count per data centre, so they only bound cost; the global password cap is `UnlockGuard`.
 - The Worker serves only on the custom domain `fettle.page` (attached on deploy). `workers_dev` and preview URLs are off.
 - Zone `fettle.page`: full (strict) TLS, minimum TLS 1.2, HTTP/3, Early Hints, and browser cache left to the site's own headers. Everything that rewrites HTML or adds scripts or cookies is off: email obfuscation, Rocket Loader, automatic HTTPS rewrites, Bot Fight Mode, Web Analytics and Speed Brain. Turning any of them on would break the strict CSP or the site's no-cookies promise.
@@ -48,7 +63,7 @@ Uploads need the `ADDRESS_PEPPER` secret, and share passwords need `PASSWORD_PEP
 
 ## Deploy
 
-`npm run deploy -w @fettle/worker` (it rebuilds the site, then runs `wrangler deploy`). The deploy also sets the hourly Cron Trigger from `wrangler.jsonc`.
+`npm run deploy -w @fettle/worker` (it rebuilds the site, then runs `wrangler deploy`). The deploy also sets the hourly Cron Trigger from `wrangler.jsonc`. A deploy that adds a Durable Object class (a new entry under `migrations`) can't be rolled back to a version from before it.
 
 Secrets, set once with `wrangler secret put <name>` (each put redeploys):
 - `ADDRESS_PEPPER` (required): long random text, mixed into the name of each address's daily upload budget so the name can't be worked back to an IP. Without it, uploads are refused (503) and a loud `address_pepper_missing` line is logged. Changing it only resets that day's upload counts.

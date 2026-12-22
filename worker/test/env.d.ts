@@ -5,6 +5,11 @@ declare namespace Cloudflare {
   }
 }
 
+// Plain JavaScript, run by Node (scripts/stats.mjs).
+declare module "*/stats-table.mjs" {
+  export function statsTable(days: Record<string, object>): string;
+}
+
 declare module "*?raw" {
   const text: string;
   export default text;

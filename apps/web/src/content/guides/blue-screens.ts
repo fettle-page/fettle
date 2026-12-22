@@ -55,7 +55,7 @@ const guide: Guide = {
           "Press the Windows key and R together, type perfmon /rel and press Enter. Reliability Monitor opens.",
           "Select a day with a red mark and look under Critical events. \"Windows was not properly shut down\" means the PC stopped without closing Windows first.",
           "For more detail, search for Event Viewer from Start and open it. Choose Windows Logs > System and look for entries with the source Kernel-Power and event ID 41, around the time it happened.",
-          "Open one and look at BugcheckCode in the Details tab. A number other than 0 means a blue screen. A 0 means Windows recorded no code: often the power went, or the PC was stuck.",
+          "Open one and look at BugcheckCode in the Details tab. A number other than 0 means a blue screen, except 456, which some PCs record when the power button is held down. A 0 means Windows recorded no code: often the power went, or the PC was stuck.",
         ],
       },
       {
@@ -118,7 +118,7 @@ const guide: Guide = {
           "Premi insieme il tasto Windows e R, scrivi perfmon /rel e premi Invio. Si apre Monitoraggio affidabilità.",
           "Seleziona un giorno con un simbolo rosso e guarda tra gli eventi critici. \"Arresto non corretto di Windows\" vuol dire che il PC si è fermato senza prima chiudere Windows.",
           "Per saperne di più, cerca Visualizzatore eventi da Start e aprilo. Scegli Registri di Windows > Sistema e cerca le voci con origine Kernel-Power e ID evento 41, intorno all'ora in cui è successo.",
-          "Aprine una e guarda BugcheckCode nella scheda Dettagli. Un numero diverso da 0 vuol dire schermata blu. Uno 0 vuol dire che Windows non ha registrato nessun codice: spesso è mancata la corrente, o il PC era bloccato.",
+          "Aprine una e guarda BugcheckCode nella scheda Dettagli. Un numero diverso da 0 vuol dire schermata blu, tranne 456, che alcuni PC registrano quando si tiene premuto il pulsante di accensione. Uno 0 vuol dire che Windows non ha registrato nessun codice: spesso è mancata la corrente, o il PC era bloccato.",
         ],
       },
       {

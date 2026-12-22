@@ -108,7 +108,9 @@ describe("counting the app's update checks", () => {
     expect(new Set(keys)).toEqual(new Set(["update-checks"]));
     // The real binding has the same cap as wrangler.jsonc.
     for (let i = 0; i < 40; i++) await ask(asApp(), LATEST_PATH, env);
-    expect((await held())[today()]).toBeLessThanOrEqual(2 + 30);
+    const counted = (await held())[today()]!;
+    expect(counted).toBeGreaterThan(2);
+    expect(counted).toBeLessThanOrEqual(2 + 30);
   });
 
   it("never waits for the count", async () => {

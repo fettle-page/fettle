@@ -40,6 +40,13 @@ describe("pages", () => {
     if (releases.every((r) => r.date === null)) expect(text(page("changelog.html"))).toContain("No releases yet");
   });
 
+  it("offer the winget command on the download page, once there is a release", () => {
+    for (const name of ["download.html", "it/download.html"]) {
+      const has = page(name).includes("<code>winget install Fettle.Fettle</code>");
+      expect(has, name).toBe(release.published !== null);
+    }
+  });
+
   it("ask for testers on the download page, with the tester form and the email address", () => {
     for (const name of ["download.html", "it/download.html"]) {
       const html = page(name);

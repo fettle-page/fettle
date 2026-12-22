@@ -17,6 +17,9 @@ checkRelease(release, releases);
 const files = downloads(release);
 const intro = files ? c.introReady.replace("{version}", files.version) : c.intro;
 const { source, contact, email } = links(release);
+/** Fettle's package in winget (microsoft/winget-pkgs), there since 1.1.0. */
+const WINGET = "winget install Fettle.Fettle";
+const [beforeCommand, afterCommand] = c.winget.split("{command}");
 const [beforeEmail, afterEmail] = c.testMail.split("{email}");
 ---
 
@@ -43,6 +46,14 @@ const [beforeEmail, afterEmail] = c.testMail.split("{email}");
         <h2>{c.formatsH}</h2>
         <ul>{c.formats.map((n) => <li>{n}</li>)}</ul>
       </section>
+      {
+        files && (
+          <section>
+            <h2>{c.wingetH}</h2>
+            <p>{beforeCommand}<code>{WINGET}</code>{afterCommand}</p>
+          </section>
+        )
+      }
       <section>
         <h2>{c.warningH}</h2>
         {c.warning.map((p) => <p>{p}</p>)}

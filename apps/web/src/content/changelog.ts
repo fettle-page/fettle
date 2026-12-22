@@ -18,6 +18,18 @@ export function checkChangelog(entries: Release[]): void {
 
 export const releases: Release[] = [
   {
+    version: "1.2.0",
+    date: null,
+    notes: {
+      en: [
+        "Fettle can now be installed with winget: the download page has the command.",
+      ],
+      it: [
+        "Ora Fettle si può installare con winget: il comando è nella pagina di download.",
+      ],
+    },
+  },
+  {
     version: "1.1.0",
     date: "2026-11-06",
     notes: {

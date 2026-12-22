@@ -69,6 +69,12 @@ Fettle runs on Windows 10 and 11 (64-bit). Get it from [fettle.page/download](ht
 - **Installer** (`Fettle-Setup-<version>.exe`): installs for your user by default, with no administrator prompt. Remove it from Windows Settings > Apps.
 - **Portable zip** (`Fettle-<version>-portable.zip`): nothing to install. It keeps its settings in the `Fettle data` folder beside `fettle.exe`, so a copy on a USB stick leaves nothing behind. Delete the folder to remove it.
 
+Or with winget, which installs the same installer (a new version can take longer to get there):
+
+```sh
+winget install Fettle.Fettle
+```
+
 **About the Windows warning:** the downloads aren't code-signed yet, so SmartScreen may say "Windows protected your PC" the first time. Choose "More info", then "Run anyway". Every release is built by GitHub Actions from the tagged source, never on someone's own PC. Each release lists the SHA-256 of its files in `SHA256SUMS.txt`, and you can check where a download was built with the [GitHub CLI](https://cli.github.com/):
 
 ```sh

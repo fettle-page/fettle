@@ -13,7 +13,9 @@ type Pages = {
     title: string; description: string; kicker: string; h1: string; intro: string; button: string;
     /** Once released: {version} is the app's version. */
     introReady: string; installer: string; portable: string; checksums: string; allReleases: string;
-    needsH: string; needs: string[]; formatsH: string; formats: string[]; warningH: string; warning: string[]; signingLink: string;
+    needsH: string; needs: string[]; formatsH: string; formats: string[];
+    /** The winget command (WINGET in views/Download.astro) goes in place of {command}. */
+    wingetH: string; winget: string; warningH: string; warning: string[]; signingLink: string;
     /** The tester ask: {email} is the contact address. */
     testH: string; test: string[]; testForm: string; testMail: string;
   };
@@ -100,6 +102,8 @@ const en: Pages = {
     needs: ["Windows 10 or 11, 64-bit", "About 40 MB of disk space", "No administrator rights (the Deep check asks only if you want it)"],
     formatsH: "Two ways to run it",
     formats: ["Installer, about 12 MB, with an update check you can turn off. To remove it: Windows Settings > Apps, then Fettle > Uninstall.", "Portable zip, about 15 MB: nothing to install, it keeps its settings in its own folder, and it has the same update check you can turn off. To remove it, delete its folder."],
+    wingetH: "With winget",
+    winget: "If you'd rather type a command, open Terminal and run {command}. It installs the same installer. A new version can take longer to get there than to this page.",
     warningH: "About the Windows warning",
     warning: [
       "New apps without a code-signing certificate get a SmartScreen warning the first time they run, and Fettle's downloads aren't signed yet, so you may see \"Windows protected your PC\".",
@@ -253,6 +257,8 @@ const it: Pages = {
     needs: ["Windows 10 o 11, 64 bit", "Circa 40 MB di spazio su disco", "Nessun diritto di amministratore (il Controllo approfondito lo chiede solo se vuoi)"],
     formatsH: "Due modi per avviarlo",
     formats: ["Installer, circa 12 MB, con un controllo degli aggiornamenti che puoi disattivare. Per rimuoverlo: Impostazioni di Windows > App, poi Fettle > Disinstalla.", "Zip portatile, circa 15 MB: niente da installare, tiene le impostazioni nella sua cartella e ha lo stesso controllo degli aggiornamenti che puoi disattivare. Per rimuoverlo, elimina la sua cartella."],
+    wingetH: "Con winget",
+    winget: "Se preferisci un comando, apri il Terminale ed esegui {command}. Installa lo stesso installer. Una versione nuova può arrivare lì più tardi che su questa pagina.",
     warningH: "Sull'avviso di Windows",
     warning: [
       "Le app nuove senza certificato di firma del codice ricevono un avviso di SmartScreen al primo avvio, e i download di Fettle non sono ancora firmati, quindi potresti vedere \"Windows ha protetto il PC\".",

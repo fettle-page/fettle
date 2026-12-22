@@ -601,6 +601,7 @@ section.hero {
 .prose .guide-list a { font-weight: 600; }
 .prose .guide-list p { margin: 4px 0 0; }
 .prose .guide-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 34px; }
+.prose code { font: 500 0.9em var(--font-mono); overflow-wrap: anywhere; }
 .prose li::marker { color: var(--color-mat); }
 .prose a:not(.btn) { color: var(--color-mat); }
 .prose a:focus-visible { outline-color: var(--color-mat); }

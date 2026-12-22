@@ -6,7 +6,9 @@ fn main() {
     // Debug builds (and so the tests) carry element names for Slint's testing API; release builds
     // stay lean. Screen readers don't need this: accessibility works in both.
     let debug = std::env::var("PROFILE").is_ok_and(|p| p == "debug");
-    let config = slint_build::CompilerConfiguration::new().with_debug_info(debug);
+    // The UI is written for Slint 1.18's layout rules: edition 1.19 sizes elements around `if` and `for`
+    // differently.
+    let config = slint_build::CompilerConfiguration::new().with_debug_info(debug).with_edition((1, 18));
     slint_build::compile_with_config("ui/app.slint", config).expect("the Slint UI compiles");
 
     // The exe's own icon and details, as Explorer, the taskbar and Windows' Apps list show them.

@@ -157,7 +157,7 @@ describe("loadAssets", () => {
 });
 
 describe("the Skia build the bundled list was written for", () => {
-  const key = (features) => `b7f043e0b1e2a850e702-x86_64-pc-windows-msvc-${features.join("-")}`;
+  const key = (features) => `30669978c3f39a73e8a7-x86_64-pc-windows-msvc-${features.join("-")}`;
 
   it("is d3d, ganesh, gl, jpeg decode and encode, and pdf", () => {
     assert.deepEqual(SKIA_FEATURES, ["d3d", "ganesh", "gl", "jpegd", "jpege", "pdf"]);

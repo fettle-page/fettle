@@ -12,8 +12,8 @@ const ACTION = "./.github/actions/windows-deps";
 const action = () => readFileSync(join(root, ACTION, "action.yml"), "utf8");
 const scripts = Object.keys(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts);
 const INNO_SHA256 = "9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732";
-// skia-binaries 0.153.3, the archive the app builds with (matches GitHub's digest for that asset).
-const SKIA_SHA256 = "a19adbcb3c8e9d691ce4e9350fcc3e3ce066a0793263d5358185efbceae46f30";
+// skia-binaries 0.157.0, the archive the app builds with (matches GitHub's digest for that asset).
+const SKIA_SHA256 = "5428b8b4b9eadf5fa583d1d583d07e137e239500248531d5366857ee065576d5";
 const lockfile = readFileSync(join(root, "Cargo.lock"), "utf8");
 
 describe("checkTag", () => {

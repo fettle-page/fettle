@@ -56,6 +56,14 @@ pub struct Facts {
     pub windows: Option<Section<Windows>>,
     pub startup: Option<Section<Startup>>,
     pub graphics: Option<Section<Graphics>>,
+    // Since 1.2. Missing means the report is older than these checks, not that they failed, so an
+    // absent one isn't written at all and older reports read and save exactly as before.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub devices: Option<Section<Devices>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crashes: Option<Section<Crashes>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network: Option<Section<Network>>,
 }
 
 /// One report section: whether it could be read, and what was found.
@@ -345,6 +353,71 @@ pub struct Gpu {
     pub software: Option<bool>,
 }
 
+// ---------- devices ----------
+
+/// Devices Windows reports a problem with. Ones switched off or unplugged by the user aren't here.
+#[derive(Serialize, Deserialize, JsonSchema, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct Devices {
+    pub items: Vec<DeviceProblem>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct DeviceProblem {
+    /// Missing when the name could be one a person gave ("Mario's iPhone").
+    #[schemars(length(max = limits::NAME))]
+    pub name: Option<String>,
+    /// Windows' device class ("Net", "WPD").
+    #[schemars(length(max = limits::SHORT))]
+    pub class: Option<String>,
+    /// Device Manager's problem code (28 is "no driver").
+    pub code: u32,
+}
+
+// ---------- crashes ----------
+
+/// Blue screens and sudden shutdowns in the last 30 days, from the System event log.
+#[derive(Serialize, Deserialize, JsonSchema, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct Crashes {
+    pub blue_screens: u32,
+    pub unexpected_shutdowns: u32,
+    /// Date (YYYY-MM-DD, the PC's own) of the latest one, as Windows logged it at the next start.
+    #[schemars(regex(pattern = r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$"))]
+    #[schemars(length(max = limits::SHORT))]
+    pub last: Option<String>,
+    /// How many days the log really covers, at most 30.
+    pub days: u32,
+}
+
+// ---------- network ----------
+
+/// The network adapters connected during the scan.
+#[derive(Serialize, Deserialize, JsonSchema, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct Network {
+    pub adapters: Vec<NetAdapter>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct NetAdapter {
+    /// The adapter's product name, never the connection's.
+    #[schemars(length(max = limits::NAME))]
+    pub name: Option<String>,
+    pub kind: Option<NetKind>,
+    pub link_mbps: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum NetKind {
+    Ethernet,
+    Wifi,
+    Other,
+}
+
 // ---------- system ----------
 
 #[derive(Serialize, Deserialize, JsonSchema, Debug, Clone, PartialEq, Default)]
@@ -363,6 +436,23 @@ pub struct System {
     pub bios_date: Option<String>,
     pub chassis: Option<Chassis>,
     pub displays: Vec<Display>,
+    /// Who made the PC and what they call it (since 1.2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(length(max = limits::NAME))]
+    pub maker: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(length(max = limits::NAME))]
+    pub model: Option<String>,
+    /// How Windows was started (since 1.2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub firmware: Option<Firmware>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Firmware {
+    Uefi,
+    Legacy,
 }
 
 #[derive(Serialize, Deserialize, JsonSchema, Debug, Clone, Copy, PartialEq, Eq)]
@@ -399,6 +489,9 @@ mod tests {
             "\"startup\"",
             "\"graphics\"",
             "\"system\"",
+            "\"devices\"",
+            "\"crashes\"",
+            "\"network\"",
             "\"needs_admin\"",
         ] {
             assert!(schema.contains(name), "schema is missing {name}");
@@ -411,6 +504,39 @@ mod tests {
         let report: Report = serde_json::from_str(json).unwrap();
         assert_eq!(report.facts.battery.unwrap().check.status, CheckStatus::NotPresent);
         assert!(report.facts.storage.is_none());
+    }
+
+    // Reports from before 1.2 have no devices, crashes or network section: they read as absent, never
+    // as failed, and save back without them.
+    #[test]
+    fn an_older_report_keeps_the_newer_sections_absent() {
+        let json = r#"{"schema_version":1,"app_version":"1.1.0","collected_at":"2026-11-06T23:00:00Z","elevated":false,"facts":{"system":{"check":{"status":"ok"},"data":{"cpu_name":"Test CPU"}}}}"#;
+        let report: Report = serde_json::from_str(json).unwrap();
+        let f = &report.facts;
+        assert!(f.devices.is_none() && f.crashes.is_none() && f.network.is_none());
+        let back = serde_json::to_value(&report).unwrap();
+        for section in ["devices", "crashes", "network"] {
+            assert!(back["facts"].get(section).is_none(), "{section}");
+        }
+        for field in ["maker", "model", "firmware"] {
+            assert!(back["facts"]["system"]["data"].get(field).is_none(), "{field}");
+        }
+    }
+
+    #[test]
+    fn the_1_2_sections_round_trip() {
+        let facts = serde_json::json!({
+            "system": { "check": { "status": "ok", "code": null }, "data": { "maker": "Example Laptops", "model": "EXL-14", "firmware": "uefi" } },
+            "devices": { "check": { "status": "ok", "code": null }, "data": { "items": [{ "name": "Test Controller", "class": null, "code": 28 }] } },
+            "crashes": { "check": { "status": "ok", "code": null }, "data": { "blue_screens": 2, "unexpected_shutdowns": 1, "last": "2026-12-20", "days": 30 } },
+            "network": { "check": { "status": "ok", "code": null }, "data": { "adapters": [{ "name": "Test NIC", "kind": "ethernet", "link_mbps": 100 }] } },
+        });
+        let back = serde_json::to_value(serde_json::from_value::<Facts>(facts.clone()).unwrap()).unwrap();
+        for section in ["devices", "crashes", "network"] {
+            assert_eq!(back[section], facts[section]);
+        }
+        let system = &back["system"]["data"];
+        assert_eq!((&system["maker"], &system["model"], &system["firmware"]), (&"Example Laptops".into(), &"EXL-14".into(), &"uefi".into()));
     }
 
     // Why a section failed travels as a short code: no text from Windows can ride along.

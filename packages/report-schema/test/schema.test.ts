@@ -49,7 +49,7 @@ describe("edge cases", () => {
   const withFacts = (facts: object) => ({ ...base, facts });
 
   it("each section accepts data: {} (Vec defaults stay optional)", () => {
-    for (const section of ["system", "storage", "battery", "memory", "windows", "startup", "graphics"]) {
+    for (const section of ["system", "storage", "battery", "memory", "windows", "startup", "graphics", "devices", "crashes", "network"]) {
       expect(parseReport(withFacts({ [section]: { check: { status: "ok" }, data: {} } })).ok, section).toBe(true);
     }
   });
@@ -59,6 +59,32 @@ describe("edge cases", () => {
     const r = parseReport(withFacts({ memory: { check: { status: "ok" }, data: { modules: [stick] } } }));
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.report.facts.memory?.data?.modules?.[0]).toMatchObject(stick);
+  });
+
+  it("takes the sections and fields added in 1.2, and leaves them absent in an older report", () => {
+    const ok = (data: object) => ({ check: { status: "ok" }, data });
+    const facts = {
+      system: ok({ maker: "Example Laptops", model: "EXL-14", firmware: "uefi" }),
+      devices: ok({ items: [{ name: "Test Controller", class: "Net", code: 28 }, { class: "WPD", code: 10 }] }),
+      crashes: ok({ blue_screens: 2, unexpected_shutdowns: 1, last: "2026-12-20", days: 30 }),
+      network: ok({ adapters: [{ name: "Test NIC", kind: "ethernet", link_mbps: 100 }] }),
+    };
+    const r = parseReport(withFacts(facts));
+    expect(r.ok && r.report.facts).toEqual(facts);
+    const old = parseReport(withFacts({ system: ok({ cpu_name: "Test CPU" }) }));
+    expect(old.ok && old.report.facts).toEqual({ system: ok({ cpu_name: "Test CPU" }) });
+  });
+
+  it("holds the 1.2 fields to their values", () => {
+    const takes = (section: string, data: object) => parseReport(withFacts({ [section]: { check: { status: "ok" }, data } })).ok;
+    expect(takes("system", { firmware: "bios" })).toBe(false);
+    expect(takes("network", { adapters: [{ kind: "vpn" }] })).toBe(false);
+    expect(takes("network", { adapters: [{ link_mbps: 2 ** 32 }] })).toBe(false);
+    expect(takes("crashes", { last: "2026-13-01" })).toBe(false);
+    expect(takes("crashes", { last: "last Tuesday" })).toBe(false);
+    expect(takes("crashes", { blue_screens: -1 })).toBe(false);
+    expect(takes("devices", { items: [{ code: "28" }] })).toBe(false);
+    expect(takes("devices", { items: Array.from({ length: MAX_ITEMS + 1 }, () => ({ code: 28 })) })).toBe(false);
   });
 
   it("rejects a newer schema_version", () => {
@@ -130,6 +156,11 @@ describe("edge cases", () => {
       ["system.cpu_name", 128, (s) => withFacts({ system: ok({ cpu_name: s }) })],
       ["system.board", 128, (s) => withFacts({ system: ok({ board: s }) })],
       ["system.bios_version", 64, (s) => withFacts({ system: ok({ bios_version: s }) })],
+      ["system.maker", 128, (s) => withFacts({ system: ok({ maker: s }) })],
+      ["system.model", 128, (s) => withFacts({ system: ok({ model: s }) })],
+      ["device.name", 128, (s) => withFacts({ devices: ok({ items: [{ name: s, code: 28 }] }) })],
+      ["device.class", 64, (s) => withFacts({ devices: ok({ items: [{ class: s, code: 28 }] }) })],
+      ["adapter.name", 128, (s) => withFacts({ network: ok({ adapters: [{ name: s }] }) })],
       ["display.name", 128, (s) => withFacts({ system: ok({ displays: [{ name: s }] }) })],
     ];
     for (const [field, max, report] of fields) {

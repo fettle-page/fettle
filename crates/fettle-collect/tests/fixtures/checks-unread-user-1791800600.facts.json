@@ -1,0 +1,216 @@
+{
+  "battery": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "cycle_count": 312,
+      "design_capacity_mwh": 45000,
+      "full_charge_capacity_mwh": 36500
+    }
+  },
+  "crashes": {
+    "check": {
+      "code": "access_denied",
+      "status": "failed"
+    },
+    "data": null
+  },
+  "devices": {
+    "check": {
+      "code": "timed_out",
+      "status": "failed"
+    },
+    "data": null
+  },
+  "graphics": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "adapters": [
+        {
+          "driver_date": "2022-05-03",
+          "driver_version": "31.0.101.2111",
+          "name": "Intel UHD Graphics 620",
+          "software": false,
+          "temperature_c": null,
+          "vram_bytes": 134217728
+        },
+        {
+          "driver_date": null,
+          "driver_version": null,
+          "name": "Microsoft Basic Render Driver",
+          "software": true,
+          "temperature_c": null,
+          "vram_bytes": 0
+        }
+      ]
+    }
+  },
+  "memory": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "modules": [
+        {
+          "bank_label": "BANK 0",
+          "capacity_bytes": 8589934592,
+          "configured_speed_mts": 2400,
+          "configured_voltage_mv": 1200,
+          "device_locator": "ChannelA-DIMM0",
+          "form_factor": null,
+          "kind": "ddr4",
+          "manufacturer": "Samsung",
+          "part_number": "M471A1K43CB1-CRC",
+          "speed_mts": 2400
+        }
+      ],
+      "slots_total": 2
+    }
+  },
+  "network": {
+    "check": {
+      "code": "not_available",
+      "status": "failed"
+    },
+    "data": null
+  },
+  "startup": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "items": [
+        {
+          "enabled": false,
+          "location": "run_key",
+          "name": "OneDrive"
+        },
+        {
+          "enabled": false,
+          "location": "run_key",
+          "name": "Teams"
+        },
+        {
+          "enabled": null,
+          "location": "run_key",
+          "name": "MicrosoftEdgeAutoLaunch_0123456789ABCDEF0123456789ABCDEF"
+        },
+        {
+          "enabled": true,
+          "location": "run_key",
+          "name": "SecurityHealth"
+        },
+        {
+          "enabled": true,
+          "location": "run_key",
+          "name": "RtkAudUService"
+        },
+        {
+          "enabled": null,
+          "location": "run_key",
+          "name": "Example Tray "
+        },
+        {
+          "enabled": false,
+          "location": "run_key",
+          "name": "Example Updater"
+        },
+        {
+          "enabled": false,
+          "location": "folder",
+          "name": "Example Remote.lnk"
+        }
+      ]
+    }
+  },
+  "storage": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "disks": [
+        {
+          "bus": "nvme",
+          "media": "ssd",
+          "model": "SK hynix BC501 HFM256GDJTNG-8310A",
+          "nvme": {
+            "available_spare_pct": 100,
+            "available_spare_threshold_pct": 10,
+            "critical_warning": 0,
+            "media_errors": 0,
+            "percentage_used": 3,
+            "power_on_hours": 2210,
+            "temperature_c": 38
+          },
+          "size_bytes": 256060514304,
+          "smart": null
+        },
+        {
+          "bus": "usb",
+          "media": "unknown",
+          "model": "SanDisk Ultra",
+          "nvme": null,
+          "size_bytes": 30752636928,
+          "smart": null
+        }
+      ],
+      "volumes": [
+        {
+          "bus": null,
+          "free_bytes": 61204889600,
+          "letter": "C:",
+          "size_bytes": 255378018304
+        }
+      ]
+    }
+  },
+  "system": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "bios_date": "2023-11-21",
+      "bios_version": "TEST1.07W",
+      "board": "Example Laptops EXL-14 TEST",
+      "chassis": "laptop",
+      "cores": 4,
+      "cpu_name": "Intel Core i5-8250U CPU @ 1.60GHz",
+      "displays": [
+        {
+          "height_cm": 17,
+          "name": null,
+          "width_cm": 31
+        }
+      ],
+      "threads": 8
+    }
+  },
+  "windows": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "build": 19045,
+      "display_version": "22H2",
+      "edition_id": "Professional",
+      "esu": null,
+      "installation_type": "Client",
+      "last_update_installed": "2026-09-10",
+      "product": "Windows 10 Pro",
+      "secure_boot": false,
+      "tpm": null,
+      "ubr": 6456,
+      "uptime_seconds": 680000
+    }
+  }
+}

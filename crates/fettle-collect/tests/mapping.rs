@@ -28,7 +28,8 @@ fn stem(path: &Path) -> String {
 }
 
 /// The tracked dumps: made-up scans of a desktop and a Windows 10 laptop (each as a user and as an
-/// administrator), and one with odd values.
+/// administrator), one with odd values, and three for the checks added in 1.2: a laptop and a desktop
+/// with something to say, and a laptop where none of the three answered.
 fn dumps() -> Vec<PathBuf> {
     json_files(root().join("tests/dumps"))
 }
@@ -55,7 +56,7 @@ fn each_dump_maps_to_its_pinned_facts() {
         assert_eq!(got, want, "{name}");
         checked += 1;
     }
-    assert_eq!(checked, 5);
+    assert_eq!(checked, 8);
 }
 
 /// The receipt corpus's dump cases hold the report this crate makes of each dump, envelope and
@@ -71,5 +72,5 @@ fn the_receipt_corpus_holds_the_report_made_from_each_dump() {
         assert_eq!(got, case["report"], "{name} (rewrite with npm run parity:goldens)");
         checked += 1;
     }
-    assert_eq!(checked, 5);
+    assert_eq!(checked, 8);
 }

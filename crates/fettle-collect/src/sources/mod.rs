@@ -6,6 +6,7 @@
 //! column and drops all but the named ones straight away, before any JSON is built.)
 
 mod elevation;
+mod events;
 mod gpu;
 pub(crate) mod nvme;
 mod startup;
@@ -22,12 +23,13 @@ use crate::Source;
 const CIMV2: &str = r"ROOT\CIMV2";
 const WMI: &str = r"ROOT\WMI";
 const STORAGE: &str = r"ROOT\Microsoft\Windows\Storage";
+const NETWORK: &str = r"ROOT\StandardCimv2";
 const TPM: &str = r"ROOT\CIMV2\Security\MicrosoftTpm";
 
 /// (source name, namespace, WQL). The names are the keys of a saved scan's sources (tests/dumps).
 pub const WMI_SOURCES: &[(&str, &str, &str)] = &[
     ("os", CIMV2, "SELECT Caption, LastBootUpTime FROM Win32_OperatingSystem"),
-    ("computer_system", CIMV2, "SELECT PCSystemType, PCSystemTypeEx FROM Win32_ComputerSystem"),
+    ("computer_system", CIMV2, "SELECT PCSystemType, PCSystemTypeEx, Manufacturer, Model, SystemFamily FROM Win32_ComputerSystem"),
     ("cpu", CIMV2, "SELECT Name, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor"),
     ("baseboard", CIMV2, "SELECT Manufacturer, Product FROM Win32_BaseBoard"),
     ("bios", CIMV2, "SELECT SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS"),
@@ -58,6 +60,15 @@ pub const WMI_SOURCES: &[(&str, &str, &str)] = &[
     ("battery_full_capacity", WMI, "SELECT InstanceName, FullChargedCapacity FROM BatteryFullChargedCapacity"),
     ("battery_cycle_count", WMI, "SELECT InstanceName, CycleCount FROM BatteryCycleCount"),
     ("hotfixes", CIMV2, "SELECT InstalledOn FROM Win32_QuickFixEngineering"),
+    // PNPDeviceID tells names given by a driver from ones given by a person. Never in the report.
+    ("problem_devices", CIMV2, "SELECT Name, PNPClass, ConfigManagerErrorCode, PNPDeviceID FROM Win32_PnPEntity WHERE ConfigManagerErrorCode <> 0"),
+    // Not Name: that's the connection's, which people rename.
+    (
+        "net_adapters",
+        NETWORK,
+        "SELECT InterfaceDescription, MediaConnectState, ReceiveLinkSpeed, NdisPhysicalMedium, HardwareInterface, Virtual \
+         FROM MSFT_NetAdapter",
+    ),
 ];
 
 /// Non-elevated, the TPM query fails slowly (about 5 s), so it only runs for a Deep check.
@@ -77,6 +88,8 @@ pub fn sources(elevated: bool) -> Vec<(String, Source)> {
     list.push(("startup_folders".into(), Box::new(startup::startup_folders)));
     list.push(("startup_approved".into(), Box::new(startup::startup_approved)));
     list.push(("dxgi_adapters".into(), Box::new(gpu::dxgi_adapters)));
+    list.push(("firmware".into(), Box::new(windows::firmware)));
+    list.push(("crash_events".into(), Box::new(events::crash_events)));
     list
 }
 
@@ -115,6 +128,9 @@ mod tests {
             include_str!("../../tests/dumps/dev-workstation-user-1791282600.json"),
             // A Windows 10 laptop: battery, TPM and SO-DIMM rows.
             include_str!("../../tests/dumps/laptop-win10-admin-1791385440.json"),
+            // The checks added in 1.2: problem devices, adapters, maker and model.
+            include_str!("../../tests/dumps/checks-laptop-user-1791800000.json"),
+            include_str!("../../tests/dumps/checks-desktop-user-1791800300.json"),
         ] {
             let dump = Dump::from_json(text).unwrap();
             let mut cut = dump.sources.clone();
@@ -164,11 +180,13 @@ mod tests {
         }
         eprintln!("total {} ms", took.as_millis());
         assert!(took < Duration::from_secs(5));
-        for name in ["os", "cpu", "memory_modules", "physical_disks", "dxgi_adapters", "windows_registry", "startup_registry"] {
+        for name in ["os", "cpu", "memory_modules", "physical_disks", "dxgi_adapters", "windows_registry", "startup_registry", "problem_devices", "crash_events", "net_adapters", "firmware"] {
             assert!(raw[name].ok, "{name}: {:?}", raw[name].error);
         }
         let facts = crate::map::facts(&raw, std::time::SystemTime::now());
         let system = facts.system.unwrap().data.unwrap();
+        assert!(system.maker.is_some() && system.firmware.is_some(), "{system:?}");
+        assert!(facts.crashes.unwrap().data.is_some() && facts.network.unwrap().data.is_some() && facts.devices.unwrap().data.is_some());
         assert!(system.cpu_name.is_some() && system.board.is_some() && system.bios_date.is_some(), "{system:?}");
         let memory = facts.memory.unwrap().data.unwrap();
         assert!(memory.modules.iter().all(|m| m.capacity_bytes.is_some() && m.part_number.is_some()), "{memory:?}");

@@ -2,6 +2,7 @@
 //! in the receipt corpus and the website demo all come from here. tests/mapping.rs pins what it
 //! makes of each tracked dump.
 
+use crate::crashes::{CrashLog, crashes};
 use crate::{Raw, SourceResult};
 use fettle_facts::placeholders::is_placeholder;
 use fettle_facts::*;
@@ -19,7 +20,18 @@ pub fn facts(raw: &Raw, collected_at: SystemTime) -> Facts {
         windows: Some(windows(&s, now)),
         startup: Some(startup(&s)),
         graphics: Some(graphics(&s)),
+        devices: added(&s, "problem_devices", devices),
+        crashes: added(&s, "crash_events", |log| serde_json::from_value::<CrashLog>(log.clone()).ok().map(|log| crashes(&log, now))),
+        network: added(&s, "net_adapters", network),
     }
+}
+
+/// A section added in 1.2, read from one source. A saved scan from before it has no such source: the
+/// section stays absent, because "not asked" isn't "failed".
+fn added<T>(s: &Sources, source: &str, read: impl Fn(&Value) -> Option<T>) -> Option<Section<T>> {
+    let result = s.get(source)?;
+    let data = result.data.as_ref().filter(|_| result.ok).and_then(read);
+    Some(data.map_or_else(|| status(CheckStatus::Failed, s.code(source)), ok))
 }
 
 struct Sources<'a>(&'a Raw);
@@ -212,7 +224,26 @@ fn system(s: &Sources) -> Section<System> {
             _ => Chassis::Unknown,
         }),
         displays,
+        maker: s.first("computer_system").and_then(|c| filled_in(c, "Manufacturer")),
+        model: s.first("computer_system").and_then(model),
+        firmware: s.get("firmware").filter(|r| r.ok).and_then(|r| r.data.as_ref()).and_then(|d| u64_of(d, "firmware_type")).and_then(|t| match t {
+            1 => Some(Firmware::Legacy),
+            2 => Some(Firmware::Uefi),
+            _ => None,
+        }),
     })
+}
+
+/// Trimmed text, or None when it's empty or what firmware writes when nobody filled it in.
+fn filled_in(v: &Value, key: &str) -> Option<String> {
+    text_of(v, key).filter(|t| !is_placeholder(t))
+}
+
+/// The PC's model. Lenovo's `Model` is an order code ("20XW00EXAMPLE"); its family is the name people know.
+fn model(computer: &Value) -> Option<String> {
+    let lenovo = str_of(computer, "Manufacturer").is_some_and(|m| m.to_ascii_lowercase().contains("lenovo"));
+    let family = filled_in(computer, "SystemFamily").filter(|_| lenovo);
+    family.or_else(|| filled_in(computer, "Model"))
 }
 
 /// WmiMonitorID names are UTF-16 code units, padded with zeros.
@@ -571,6 +602,60 @@ fn graphics(s: &Sources) -> Section<Graphics> {
     ok(Graphics { adapters })
 }
 
+// ---------- devices ----------
+
+/// Problem codes that aren't a fault: 21 and 24 (being removed, not there), 22 (switched off by the
+/// user), 45 (not connected now) and 47 (ready to unplug).
+const NOT_A_FAULT: [u32; 5] = [21, 22, 24, 45, 47];
+
+/// Where a device's name comes from its driver or firmware, by the first part of its instance ID.
+const NAMED_BY_MAKER: [&str; 9] = ["PCI", "USB", "ACPI", "HDAUDIO", "HID", "SCSI", "USBSTOR", "NVME", "ROOT"];
+
+/// Classes whose devices people name themselves ("Mario's iPhone", "Office printer").
+const NAMED_BY_PEOPLE: [&str; 4] = ["WPD", "Bluetooth", "Printer", "PrintQueue"];
+
+/// The instance ID only decides whether the name can be shown; it never goes any further.
+fn devices(rows: &Value) -> Option<Devices> {
+    let mut items: Vec<DeviceProblem> = Vec::new();
+    for row in rows.as_array()? {
+        let Some(code) = u32_of(row, "ConfigManagerErrorCode").filter(|c| *c != 0 && !NOT_A_FAULT.contains(c)) else { continue };
+        let class = text_of(row, "PNPClass");
+        let bus = str_of(row, "PNPDeviceID").and_then(|id| id.split_once('\\')).map(|(bus, _)| bus);
+        let named_by_maker = bus.is_some_and(|b| NAMED_BY_MAKER.iter().any(|n| n.eq_ignore_ascii_case(b)));
+        let named_by_people = class.as_deref().is_some_and(|c| NAMED_BY_PEOPLE.iter().any(|n| n.eq_ignore_ascii_case(c)));
+        let item = DeviceProblem { name: text_of(row, "Name").filter(|_| named_by_maker && !named_by_people), class, code };
+        if !items.contains(&item) {
+            items.push(item);
+        }
+    }
+    Some(Devices { items })
+}
+
+// ---------- network ----------
+
+/// The fastest link taken as real (1 Tb/s): an adapter that doesn't know its speed reports 2^64 - 1.
+const MAX_LINK_MBPS: u64 = 1_000_000;
+
+/// The real adapters connected now: no virtual ones, none without a link.
+fn network(rows: &Value) -> Option<Network> {
+    let is = |row: &Value, key: &str, want: bool| row.get(key).and_then(Value::as_bool) == Some(want);
+    let adapters = rows
+        .as_array()?
+        .iter()
+        .filter(|a| is(a, "HardwareInterface", true) && is(a, "Virtual", false) && u64_of(a, "MediaConnectState") == Some(1))
+        .map(|a| NetAdapter {
+            name: product_name(a, "InterfaceDescription"),
+            kind: Some(match u64_of(a, "NdisPhysicalMedium") {
+                Some(14) => NetKind::Ethernet,
+                Some(9) => NetKind::Wifi,
+                _ => NetKind::Other,
+            }),
+            link_mbps: u64_of(a, "ReceiveLinkSpeed").map(|bits| bits.saturating_add(500_000) / 1_000_000).filter(|m| (1..=MAX_LINK_MBPS).contains(m)).map(|m| m as u32),
+        })
+        .collect();
+    Some(Network { adapters })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -584,6 +669,134 @@ mod tests {
     }
     fn err(e: &str) -> Value {
         json!({ "ok": false, "ms": 1, "data": null, "error": e })
+    }
+
+    fn section_facts(entries: &[(&str, Value)]) -> Facts {
+        facts(&raw(entries), UNIX_EPOCH + std::time::Duration::from_secs(1_791_800_000))
+    }
+
+    fn device(name: &str, class: Value, code: u32, id: &str) -> Value {
+        json!({ "Name": name, "PNPClass": class, "ConfigManagerErrorCode": code, "PNPDeviceID": id })
+    }
+    fn device_items(list: Value) -> Vec<DeviceProblem> {
+        section_facts(&[("problem_devices", rows(list))]).devices.unwrap().data.unwrap().items
+    }
+
+    // A saved scan from before 1.2 never asked; a source that didn't answer did, and failed alone.
+    #[test]
+    fn the_1_2_sections_are_absent_when_never_asked_and_failed_when_unanswered() {
+        let f = section_facts(&[("cpu", rows(json!([{ "Name": "Test CPU" }])))]);
+        assert!(f.devices.is_none() && f.crashes.is_none() && f.network.is_none());
+
+        let f = section_facts(&[
+            ("cpu", rows(json!([{ "Name": "Test CPU" }]))),
+            ("problem_devices", err("timed out after 4000 ms")),
+            ("crash_events", err("System log: Access is denied. (0x80070005)")),
+            ("net_adapters", rows(json!([]))),
+            ("firmware", err("timed out after 4000 ms")),
+        ]);
+        let (devices, crashes) = (f.devices.unwrap(), f.crashes.unwrap());
+        assert_eq!((devices.check.status, devices.check.code), (CheckStatus::Failed, Some(CheckCode::TimedOut)));
+        assert_eq!((crashes.check.status, crashes.check.code), (CheckStatus::Failed, Some(CheckCode::AccessDenied)));
+        assert_eq!(f.network.unwrap(), ok(Network::default()));
+        let system = f.system.unwrap();
+        assert_eq!((system.check.status, system.data.unwrap().firmware), (CheckStatus::Ok, None));
+    }
+
+    #[test]
+    fn devices_switched_off_or_unplugged_are_not_problems() {
+        let list = [21, 22, 24, 45, 47, 0].map(|code| device("Test Device", json!("Net"), code, r"PCI\VEN_FAKE\1"));
+        assert_eq!(device_items(json!(list)), []);
+        assert_eq!(device_items(json!([device("Test Device", json!("Net"), 43, r"PCI\VEN_FAKE\1")])).len(), 1);
+    }
+
+    #[test]
+    fn a_device_name_a_person_may_have_given_is_left_out() {
+        let name = |class: Value, id: &str| device_items(json!([device("Mario's thing", class, 10, id)]))[0].name.clone();
+        for id in ["PCI", "USB", "ACPI", "HDAUDIO", "HID", "SCSI", "USBSTOR", "NVME", "ROOT", "usb"] {
+            assert!(name(json!("System"), &format!(r"{id}\FAKE\1")).is_some(), "{id}");
+        }
+        for id in ["BTHENUM", "BTHLE", "SWD", "USBPRINT", "WPDBUSENUMROOT", "PCIX"] {
+            assert_eq!(name(json!("Media"), &format!(r"{id}\FAKE\1")), None, "{id}");
+        }
+        for class in ["WPD", "wpd", "Bluetooth", "Printer", "PrintQueue"] {
+            assert_eq!(name(json!(class), r"USB\FAKE\1"), None, "{class}");
+        }
+        // No instance ID to judge by: only the class.
+        let item = &device_items(json!([{ "Name": "Mario's thing", "PNPClass": "Net", "ConfigManagerErrorCode": 10 }]))[0];
+        assert_eq!((item.name.as_deref(), item.class.as_deref(), item.code), (None, Some("Net"), 10));
+    }
+
+    #[test]
+    fn identical_device_problems_are_one_row_and_their_ids_are_dropped() {
+        let items = device_items(json!([
+            device(" Test Controller ", Value::Null, 28, r"PCI\VEN_FAKE\1"),
+            device("Test Controller", Value::Null, 28, r"PCI\VEN_FAKE\2"),
+            device("Test Controller", Value::Null, 10, r"PCI\VEN_FAKE\3"),
+            device("Ann's phone", json!("WPD"), 10, r"USB\VID_FAKE\4"),
+            device("Bob's phone", json!("WPD"), 10, r"USB\VID_FAKE\5"),
+        ]));
+        let got: Vec<_> = items.iter().map(|i| (i.name.as_deref(), i.class.as_deref(), i.code)).collect();
+        assert_eq!(got, [(Some("Test Controller"), None, 28), (Some("Test Controller"), None, 10), (None, Some("WPD"), 10)]);
+        assert!(!serde_json::to_string(&items).unwrap().contains("FAKE"));
+    }
+
+    fn adapter(changes: Value) -> Value {
+        let mut a = json!({ "InterfaceDescription": "Test(R) Ethernet NIC", "MediaConnectState": 1, "ReceiveLinkSpeed": 1_000_000_000u64, "NdisPhysicalMedium": 14, "HardwareInterface": true, "Virtual": false });
+        a.as_object_mut().unwrap().extend(changes.as_object().unwrap().clone());
+        a
+    }
+    fn adapters(list: Value) -> Vec<NetAdapter> {
+        section_facts(&[("net_adapters", rows(list))]).network.unwrap().data.unwrap().adapters
+    }
+
+    #[test]
+    fn only_real_connected_adapters_are_listed() {
+        let kept = adapters(json!([
+            adapter(json!({})),
+            adapter(json!({ "Virtual": true })),
+            adapter(json!({ "HardwareInterface": false })),
+            adapter(json!({ "MediaConnectState": 2 })),
+            adapter(json!({ "MediaConnectState": null })),
+            adapter(json!({ "NdisPhysicalMedium": 9 })),
+            adapter(json!({ "NdisPhysicalMedium": 10 })),
+        ]));
+        assert_eq!(kept.iter().map(|a| a.kind.unwrap()).collect::<Vec<_>>(), [NetKind::Ethernet, NetKind::Wifi, NetKind::Other]);
+        assert_eq!(kept[0], NetAdapter { name: Some("Test Ethernet NIC".into()), kind: Some(NetKind::Ethernet), link_mbps: Some(1000) });
+    }
+
+    #[test]
+    fn a_link_speed_is_in_megabits_and_an_absurd_one_is_unknown() {
+        let speed = |v: Value| adapters(json!([adapter(json!({ "ReceiveLinkSpeed": v }))]))[0].link_mbps;
+        assert_eq!(speed(json!(100_000_000)), Some(100));
+        assert_eq!(speed(json!("2500000000")), Some(2500));
+        assert_eq!(speed(json!(866_700_000)), Some(867));
+        for unknown in [json!(0), json!(9600), json!(u64::MAX), json!(i64::MAX), json!(9_000_000_000_000_000u64), json!(null)] {
+            assert_eq!(speed(unknown.clone()), None, "{unknown}");
+        }
+    }
+
+    #[test]
+    fn the_maker_and_model_leave_placeholders_out_and_lenovo_uses_its_family() {
+        let pc = |maker: &str, model: &str, family: &str| {
+            let row = json!([{ "Manufacturer": maker, "Model": model, "SystemFamily": family }]);
+            let d = section_facts(&[("computer_system", rows(row))]).system.unwrap().data.unwrap();
+            (d.maker, d.model)
+        };
+        let some = |a: &str, b: &str| (Some(a.to_string()), Some(b.to_string()));
+        assert_eq!(pc(" Example Laptops ", "EXL-14", "Example family"), some("Example Laptops", "EXL-14"));
+        assert_eq!(pc("LENOVO", "20XW00TEST", "ThinkPad X1 Carbon Gen 9"), some("LENOVO", "ThinkPad X1 Carbon Gen 9"));
+        for family in ["", "Default string", "To be filled by O.E.M."] {
+            assert_eq!(pc("LENOVO", "20XW00TEST", family), some("LENOVO", "20XW00TEST"), "{family}");
+        }
+        assert_eq!(pc("System manufacturer", "System Product Name", "Default string"), (None, None));
+        assert_eq!(pc("Default string", "", ""), (None, None));
+    }
+
+    #[test]
+    fn the_boot_mode_is_uefi_or_legacy_or_unknown() {
+        let mode = |v: Value| section_facts(&[("cpu", rows(json!([{}]))), ("firmware", rows(json!({ "firmware_type": v })))]).system.unwrap().data.unwrap().firmware;
+        assert_eq!((mode(json!(1)), mode(json!(2)), mode(json!(0)), mode(json!(null))), (Some(Firmware::Legacy), Some(Firmware::Uefi), None, None));
     }
 
     #[test]
@@ -837,6 +1050,7 @@ mod tests {
                 bios_date: Some("2026-08-15".into()),
                 chassis: Some(Chassis::Desktop),
                 displays: vec![Display { name: Some("Test Monitor 27".into()), width_cm: Some(60), height_cm: Some(34) }],
+                ..Default::default()
             }
         );
     }

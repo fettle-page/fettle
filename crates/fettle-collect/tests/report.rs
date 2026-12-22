@@ -3,7 +3,7 @@
 use fettle_collect::dump::Dump;
 use fettle_collect::{Raw, build_report};
 use fettle_facts::redact::Redactor;
-use fettle_facts::{CheckCode, CheckStatus, Report, SCHEMA_VERSION};
+use fettle_facts::{CheckCode, CheckStatus, Crashes, Firmware, NetAdapter, NetKind, Report, SCHEMA_VERSION};
 
 fn dump() -> Dump {
     Dump::from_json(include_str!("dumps/dev-workstation-user-1791282600.json")).unwrap()
@@ -41,6 +41,35 @@ fn names_are_hidden_and_startup_names_cleaned() {
     let names: Vec<String> = report.facts.startup.unwrap().data.unwrap().items.into_iter().filter_map(|i| i.name).collect();
     assert!(names.iter().any(|n| n == "Microsoft Edge"), "{names:?}");
     assert!(!names.iter().any(|n| n.contains("AutoLaunch_")), "{names:?}");
+}
+
+/// The dumps for the 1.2 checks hold personal names, connection names and instance IDs, all in the
+/// sources' raw rows; none of it reaches the report.
+#[test]
+fn the_1_2_sections_say_what_was_found_and_nothing_private() {
+    let laptop = Dump::from_json(include_str!("dumps/checks-laptop-user-1791800000.json")).unwrap().report();
+    let desktop = Dump::from_json(include_str!("dumps/checks-desktop-user-1791800300.json")).unwrap().report();
+    for report in [&laptop, &desktop] {
+        let json = serde_json::to_string(report).unwrap();
+        for private in ["Jane", "FAKE", "FA4E", "VEN_", "VID_", "PCI\\", "USB\\"] {
+            assert!(!json.contains(private), "{private}: {json}");
+        }
+    }
+
+    let (l, d) = (laptop.facts, desktop.facts);
+    let items = l.devices.unwrap().data.unwrap().items;
+    let items: Vec<_> = items.iter().map(|i| (i.name.as_deref(), i.class.as_deref(), i.code)).collect();
+    assert_eq!(items, [(Some("PCI Simple Communications Controller"), None, 28), (None, Some("WPD"), 10)]);
+    let system = l.system.unwrap().data.unwrap();
+    assert_eq!((system.maker.as_deref(), system.model.as_deref(), system.firmware), (Some("LENOVO"), Some("ThinkPad Test 14 Gen 1"), Some(Firmware::Uefi)));
+    let adapters = l.network.unwrap().data.unwrap().adapters;
+    assert_eq!(adapters, [NetAdapter { name: Some("Intel Wi-Fi 6 AX201 160MHz".into()), kind: Some(NetKind::Wifi), link_mbps: Some(867) }]);
+    assert_eq!(l.crashes.unwrap().data.unwrap(), Crashes { days: 30, ..Default::default() });
+
+    assert_eq!(d.devices.unwrap().data.unwrap().items, []);
+    assert_eq!(d.crashes.unwrap().data.unwrap(), Crashes { blue_screens: 2, unexpected_shutdowns: 1, last: Some("2026-10-09".into()), days: 25 });
+    let adapters = d.network.unwrap().data.unwrap().adapters;
+    assert_eq!(adapters, [NetAdapter { name: Some("Realtek PCIe 2.5GbE Family Controller".into()), kind: Some(NetKind::Ethernet), link_mbps: Some(100) }]);
 }
 
 #[test]

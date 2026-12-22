@@ -141,6 +141,241 @@
             "check"
           ]
         },
+        "crashes": {
+          "description": "One report section: whether it could be read, and what was found.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "check": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "Why the section couldn't be read (since 1.0.4).",
+                  "anyOf": [
+                    {
+                      "description": "Why a section couldn't be read: a code, so no text from Windows travels in a report.",
+                      "oneOf": [
+                        {
+                          "description": "Windows didn't answer in time.",
+                          "type": "string",
+                          "const": "timed_out"
+                        },
+                        {
+                          "description": "Windows refused to tell this account.",
+                          "type": "string",
+                          "const": "access_denied"
+                        },
+                        {
+                          "description": "This PC or this version of Windows doesn't offer it.",
+                          "type": "string",
+                          "const": "not_available"
+                        },
+                        {
+                          "description": "Fettle's own code failed while reading it.",
+                          "type": "string",
+                          "const": "crashed"
+                        },
+                        {
+                          "description": "Any other error.",
+                          "type": "string",
+                          "const": "other"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "detail": {
+                  "description": "Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 256
+                },
+                "status": {
+                  "description": "\"Not present\" (a desktop has no battery) and \"needs admin\" must stay different.",
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "needs_admin",
+                    "not_present",
+                    "failed"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "data": {
+              "description": "Blue screens and sudden shutdowns in the last 30 days, from the System event log.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "blue_screens": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "default": 0,
+                  "minimum": 0
+                },
+                "days": {
+                  "description": "How many days the log really covers, at most 30.",
+                  "type": "integer",
+                  "format": "uint32",
+                  "default": 0,
+                  "minimum": 0
+                },
+                "last": {
+                  "description": "Date (YYYY-MM-DD, the PC's own) of the latest one, as Windows logged it at the next start.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null,
+                  "maxLength": 64,
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+                },
+                "unexpected_shutdowns": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "default": 0,
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": [
+            "check"
+          ]
+        },
+        "devices": {
+          "description": "One report section: whether it could be read, and what was found.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "check": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "Why the section couldn't be read (since 1.0.4).",
+                  "anyOf": [
+                    {
+                      "description": "Why a section couldn't be read: a code, so no text from Windows travels in a report.",
+                      "oneOf": [
+                        {
+                          "description": "Windows didn't answer in time.",
+                          "type": "string",
+                          "const": "timed_out"
+                        },
+                        {
+                          "description": "Windows refused to tell this account.",
+                          "type": "string",
+                          "const": "access_denied"
+                        },
+                        {
+                          "description": "This PC or this version of Windows doesn't offer it.",
+                          "type": "string",
+                          "const": "not_available"
+                        },
+                        {
+                          "description": "Fettle's own code failed while reading it.",
+                          "type": "string",
+                          "const": "crashed"
+                        },
+                        {
+                          "description": "Any other error.",
+                          "type": "string",
+                          "const": "other"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "detail": {
+                  "description": "Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 256
+                },
+                "status": {
+                  "description": "\"Not present\" (a desktop has no battery) and \"needs admin\" must stay different.",
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "needs_admin",
+                    "not_present",
+                    "failed"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "data": {
+              "description": "Devices Windows reports a problem with. Ones switched off or unplugged by the user aren't here.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "class": {
+                        "description": "Windows' device class (\"Net\", \"WPD\").",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null,
+                        "maxLength": 64
+                      },
+                      "code": {
+                        "description": "Device Manager's problem code (28 is \"no driver\").",
+                        "type": "integer",
+                        "format": "uint32",
+                        "default": 0,
+                        "minimum": 0
+                      },
+                      "name": {
+                        "description": "Missing when the name could be one a person gave (\"Mario's iPhone\").",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null,
+                        "maxLength": 128
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "check"
+          ]
+        },
         "graphics": {
           "description": "One report section: whether it could be read, and what was found.",
           "type": [
@@ -498,6 +733,132 @@
             }
           },
           "default": null,
+          "required": [
+            "check"
+          ]
+        },
+        "network": {
+          "description": "One report section: whether it could be read, and what was found.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "check": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "Why the section couldn't be read (since 1.0.4).",
+                  "anyOf": [
+                    {
+                      "description": "Why a section couldn't be read: a code, so no text from Windows travels in a report.",
+                      "oneOf": [
+                        {
+                          "description": "Windows didn't answer in time.",
+                          "type": "string",
+                          "const": "timed_out"
+                        },
+                        {
+                          "description": "Windows refused to tell this account.",
+                          "type": "string",
+                          "const": "access_denied"
+                        },
+                        {
+                          "description": "This PC or this version of Windows doesn't offer it.",
+                          "type": "string",
+                          "const": "not_available"
+                        },
+                        {
+                          "description": "Fettle's own code failed while reading it.",
+                          "type": "string",
+                          "const": "crashed"
+                        },
+                        {
+                          "description": "Any other error.",
+                          "type": "string",
+                          "const": "other"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "detail": {
+                  "description": "Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 256
+                },
+                "status": {
+                  "description": "\"Not present\" (a desktop has no battery) and \"needs admin\" must stay different.",
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "needs_admin",
+                    "not_present",
+                    "failed"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "data": {
+              "description": "The network adapters connected during the scan.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "adapters": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null,
+                        "enum": [
+                          "ethernet",
+                          "wifi",
+                          "other",
+                          null
+                        ]
+                      },
+                      "link_mbps": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "format": "uint32",
+                        "default": null,
+                        "minimum": 0
+                      },
+                      "name": {
+                        "description": "The adapter's product name, never the connection's.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null,
+                        "maxLength": 128
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "required": [
             "check"
           ]
@@ -1124,6 +1485,33 @@
                       }
                     }
                   }
+                },
+                "firmware": {
+                  "description": "How Windows was started (since 1.2).",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "uefi",
+                    "legacy",
+                    null
+                  ]
+                },
+                "maker": {
+                  "description": "Who made the PC and what they call it (since 1.2).",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 128
+                },
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 128
                 },
                 "threads": {
                   "type": [

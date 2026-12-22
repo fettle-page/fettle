@@ -181,6 +181,27 @@ mod tests {
     }
 
     #[test]
+    fn the_1_2_text_fields_are_cut_too() {
+        let long = "🙂".repeat(300);
+        let mut report = sample();
+        let facts = serde_json::json!({
+            "system": { "check": { "status": "ok" }, "data": { "maker": long, "model": long } },
+            "devices": { "check": { "status": "ok" }, "data": { "items": [{ "name": long, "class": long, "code": 28 }] } },
+            "network": { "check": { "status": "ok" }, "data": { "adapters": [{ "name": long }] } },
+        });
+        report.facts = serde_json::from_value(facts).unwrap();
+        fit_limits(&mut report);
+        let f = &report.facts;
+        let system = f.system.as_ref().unwrap().data.as_ref().unwrap();
+        let device = &f.devices.as_ref().unwrap().data.as_ref().unwrap().items[0];
+        let adapter = &f.network.as_ref().unwrap().data.as_ref().unwrap().adapters[0];
+        for name in [&system.maker, &system.model, &device.name, &adapter.name] {
+            assert_eq!(utf16(name.as_deref().unwrap()), limits::NAME);
+        }
+        assert_eq!(utf16(device.class.as_deref().unwrap()), limits::SHORT);
+    }
+
+    #[test]
     fn short_enough_text_is_untouched_even_with_wide_characters() {
         let mut report = sample();
         let exact = "é".repeat(limits::SHORT);

@@ -153,8 +153,8 @@ impl Redactor {
         self.rewrite(report, &|s| self.hardware(s), &|s| self.detail(s));
     }
 
-    /// Every text field: firmware and driver text through `fixed`, text a user can name (disk and
-    /// startup names) through `free`, error details through `detail`.
+    /// Every text field: firmware and driver text through `fixed`, text a user can name (disk,
+    /// startup, device and adapter names) through `free`, error details through `detail`.
     fn rewrite(&self, report: &mut Report, fixed: &dyn Fn(&str) -> String, free: &dyn Fn(&str) -> String) {
         let text = |v: &mut Option<String>| {
             if let Some(s) = v {
@@ -170,7 +170,7 @@ impl Redactor {
         if let Some(sec) = &mut facts.system {
             detail(&mut sec.check);
             if let Some(d) = &mut sec.data {
-                for v in [&mut d.cpu_name, &mut d.board, &mut d.bios_version] {
+                for v in [&mut d.cpu_name, &mut d.board, &mut d.bios_version, &mut d.maker, &mut d.model] {
                     text(v);
                 }
                 d.displays.iter_mut().for_each(|x| text(&mut x.name));
@@ -230,12 +230,37 @@ impl Redactor {
                 }
             }
         }
+        if let Some(sec) = &mut facts.devices {
+            detail(&mut sec.check);
+            if let Some(d) = &mut sec.data {
+                // The scan keeps only names a driver gave, but a USB device can still carry its owner's.
+                for item in &mut d.items {
+                    if let Some(name) = &mut item.name {
+                        *name = free(name);
+                    }
+                    text(&mut item.class);
+                }
+            }
+        }
+        if let Some(sec) = &mut facts.crashes {
+            detail(&mut sec.check);
+        }
+        if let Some(sec) = &mut facts.network {
+            detail(&mut sec.check);
+            if let Some(d) = &mut sec.data {
+                for adapter in &mut d.adapters {
+                    if let Some(name) = &mut adapter.name {
+                        *name = free(name);
+                    }
+                }
+            }
+        }
     }
 }
 
 /// The share server's pass over an uploaded report: what needs no names. Email addresses, account
 /// SIDs, profile folders and USB serials in every text field; IP and MAC addresses and network
-/// servers in free text too (error details, disk and startup names), but not in versions, where
+/// servers in free text too (error details, disk, startup, device and adapter names), but not in versions, where
 /// "1.2.3.4" is a version. Startup names get their readable form, as the app gives them. Running
 /// it again changes nothing.
 pub fn scrub_report(report: &mut Report) {
@@ -601,20 +626,23 @@ mod tests {
         let json = serde_json::json!({
             "schema_version": 1, "app_version": "0.1.0", "collected_at": "2026-10-07T21:00:00Z", "elevated": false,
             "facts": {
-                "system": section(serde_json::json!({ "cpu_name": private, "board": private, "bios_version": private, "displays": [{ "name": private }] })),
+                "system": section(serde_json::json!({ "cpu_name": private, "board": private, "bios_version": private, "maker": private, "model": private, "displays": [{ "name": private }] })),
                 "storage": section(serde_json::json!({ "disks": [{ "model": private }], "volumes": [{ "letter": "C:" }] })),
                 "battery": section(serde_json::json!({})),
                 "memory": section(serde_json::json!({ "modules": [{ "part_number": private, "manufacturer": private, "bank_label": private, "device_locator": private }] })),
                 "windows": section(serde_json::json!({ "product": private, "edition_id": private, "display_version": private, "installation_type": private, "tpm": { "spec_version": private } })),
                 "startup": section(serde_json::json!({ "items": [{ "name": private }] })),
                 "graphics": section(serde_json::json!({ "adapters": [{ "name": private, "driver_version": private }] })),
+                "devices": section(serde_json::json!({ "items": [{ "name": private, "class": private, "code": 28 }] })),
+                "crashes": section(serde_json::json!({ "last": "2026-12-20", "days": 30 })),
+                "network": section(serde_json::json!({ "adapters": [{ "name": private, "kind": "other" }] })),
             }
         });
         let mut report: Report = serde_json::from_value(json).unwrap();
         r().report(&mut report);
         let out = serde_json::to_string(&report).unwrap();
         assert!(!out.contains("S-1-5-21") && !out.contains("mystery"), "{out}");
-        assert_eq!(out.matches("<sid>").count(), 24, "one per field: 7 details + 17 data fields");
+        assert_eq!(out.matches("<sid>").count(), 32, "one per field: 10 details + 22 data fields");
     }
 
     #[test]
@@ -824,6 +852,26 @@ mod tests {
         assert_eq!(f.graphics.as_ref().unwrap().data.as_ref().unwrap().adapters[0].driver_version.as_deref(), Some("1.2.3.4"));
     }
 
+    // A device or adapter name can carry what a person typed, so both passes treat it as free text.
+    #[test]
+    fn device_and_adapter_names_are_cleaned_as_free_text() {
+        let facts = serde_json::json!({
+            "devices": { "check": { "status": "ok" }, "data": { "items": [{ "name": "jdoe's pad 00:1A:2B:3C:4D:5E", "class": "HIDClass", "code": 28 }] } },
+            "network": { "check": { "status": "ok" }, "data": { "adapters": [{ "name": "Test NIC at 192.0.2.44" }] } },
+        });
+        let report = Report { facts: serde_json::from_value(facts).unwrap(), ..uploaded() };
+        let names = |report: &Report| {
+            let device = report.facts.devices.as_ref().unwrap().data.as_ref().unwrap().items[0].name.clone().unwrap();
+            (device, report.facts.network.as_ref().unwrap().data.as_ref().unwrap().adapters[0].name.clone().unwrap())
+        };
+        let mut app = report.clone();
+        r().report(&mut app);
+        assert_eq!(names(&app), ("<user>'s pad <mac>".into(), "Test NIC at <ip>".into()));
+        let mut server = report;
+        scrub_report(&mut server);
+        assert_eq!(names(&server), ("jdoe's pad <mac>".into(), "Test NIC at <ip>".into()));
+    }
+
     #[test]
     fn the_share_servers_pass_changes_nothing_the_second_time() {
         let mut once = uploaded();
@@ -840,12 +888,12 @@ mod tests {
     }
 
     /// Every text field in the report is either cleaned by `Redactor::report` or can't hold a
-    /// name (app_version, engine_version, collected_at, Volume.letter and the three dates).
+    /// name (app_version, engine_version, collected_at, Volume.letter and the four dates).
     #[test]
     fn a_new_text_field_needs_a_decision_here() {
         let lib = include_str!("lib.rs");
         let fields = lib.lines().filter(|l| l.trim_start().starts_with("pub ") && l.contains("String")).count();
-        assert_eq!(fields, 25, "a text field was added or removed: decide whether Redactor::report cleans it, then update this count");
+        assert_eq!(fields, 31, "a text field was added or removed: decide whether Redactor::report cleans it, then update this count");
     }
 
     #[test]

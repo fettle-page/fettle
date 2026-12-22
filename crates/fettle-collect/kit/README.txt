@@ -1,9 +1,11 @@
 FETTLE TEST KIT  (Italiano sotto)
 
-Reads what Windows knows about this PC (disks, battery, memory, Windows, startup
-apps, graphics) and saves it to a file. It only reads: it changes nothing on the PC
-and sends nothing anywhere. Serial numbers, the PC name, usernames and network
-addresses are hidden in the file. Product keys are never read.
+Reads what Windows knows about this PC (maker and model, disks, battery, memory,
+Windows, startup apps, graphics, devices with a problem, blue screens and sudden
+shutdowns, network adapter) and saves it to a file. It only reads: it changes
+nothing on the PC and sends nothing anywhere. Serial numbers, the PC name,
+usernames and network addresses are hidden in the file. Product keys are never
+read.
 
 HOW TO RUN IT
 1. Copy this folder to the PC (a USB stick is fine).
@@ -24,11 +26,12 @@ unsigned programs.
 
 KIT DI TEST DI FETTLE
 
-Legge quello che Windows sa di questo PC (dischi, batteria, memoria, Windows, app
-di avvio, scheda video) e lo salva in un file. Legge e basta: non cambia nulla
-sul PC e non invia nulla. Nel file i numeri di serie, il nome del PC, i nomi
-utente e gli indirizzi di rete sono nascosti. I codici Product Key non vengono
-mai letti.
+Legge quello che Windows sa di questo PC (marca e modello, dischi, batteria,
+memoria, Windows, app di avvio, scheda video, dispositivi con un problema,
+schermate blu e spegnimenti improvvisi, scheda di rete) e lo salva in un file.
+Legge e basta: non cambia nulla sul PC e non invia nulla. Nel file i numeri di
+serie, il nome del PC, i nomi utente e gli indirizzi di rete sono nascosti. I
+codici Product Key non vengono mai letti.
 
 COME SI USA
 1. Copia questa cartella sul PC (va bene una chiavetta USB).

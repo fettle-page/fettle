@@ -1,0 +1,278 @@
+{
+  "battery": {
+    "check": {
+      "code": null,
+      "status": "not_present"
+    },
+    "data": null
+  },
+  "crashes": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "blue_screens": 2,
+      "days": 25,
+      "last": "2026-10-09",
+      "unexpected_shutdowns": 1
+    }
+  },
+  "devices": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "items": []
+    }
+  },
+  "graphics": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "adapters": [
+        {
+          "driver_date": "2026-09-01",
+          "driver_version": "32.0.15.6094",
+          "name": "NVIDIA GeForce RTX 4070",
+          "software": false,
+          "temperature_c": null,
+          "vram_bytes": 12610174976
+        },
+        {
+          "driver_date": null,
+          "driver_version": null,
+          "name": "Microsoft Basic Render Driver",
+          "software": true,
+          "temperature_c": null,
+          "vram_bytes": 0
+        }
+      ]
+    }
+  },
+  "memory": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "modules": [
+        {
+          "bank_label": "P0 CHANNEL A",
+          "capacity_bytes": 17179869184,
+          "configured_speed_mts": 5600,
+          "configured_voltage_mv": 1250,
+          "device_locator": "DIMM 1",
+          "form_factor": "dimm",
+          "kind": "ddr5",
+          "manufacturer": "Corsair",
+          "part_number": "CMK32GX5M2B5600C36",
+          "speed_mts": 5600
+        },
+        {
+          "bank_label": "P0 CHANNEL B",
+          "capacity_bytes": 17179869184,
+          "configured_speed_mts": 5600,
+          "configured_voltage_mv": 1250,
+          "device_locator": "DIMM 1",
+          "form_factor": "dimm",
+          "kind": "ddr5",
+          "manufacturer": "Corsair",
+          "part_number": "CMK32GX5M2B5600C36",
+          "speed_mts": 5600
+        }
+      ],
+      "slots_total": 4
+    }
+  },
+  "network": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "adapters": [
+        {
+          "kind": "ethernet",
+          "link_mbps": 100,
+          "name": "Realtek PCIe 2.5GbE Family Controller"
+        }
+      ]
+    }
+  },
+  "startup": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "items": [
+        {
+          "enabled": true,
+          "location": "run_key",
+          "name": "Steam"
+        },
+        {
+          "enabled": false,
+          "location": "run_key",
+          "name": "Discord"
+        },
+        {
+          "enabled": true,
+          "location": "run_key",
+          "name": "MicrosoftEdgeAutoLaunch_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        },
+        {
+          "enabled": false,
+          "location": "run_key",
+          "name": "Spotify"
+        },
+        {
+          "enabled": false,
+          "location": "run_key",
+          "name": "SecurityHealth"
+        },
+        {
+          "enabled": true,
+          "location": "run_key",
+          "name": "RtkAudUService"
+        },
+        {
+          "enabled": null,
+          "location": "run_once",
+          "name": "Example Cleanup_{00000000-0000-0000-0000-000000000001}"
+        },
+        {
+          "enabled": true,
+          "location": "folder",
+          "name": "Example Audio Panel.lnk"
+        }
+      ]
+    }
+  },
+  "storage": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "disks": [
+        {
+          "bus": "sata",
+          "media": "ssd",
+          "model": "CT500MX500SSD1",
+          "nvme": null,
+          "size_bytes": 500107862016,
+          "smart": null
+        },
+        {
+          "bus": "sata",
+          "media": "hdd",
+          "model": "ST2000DM008-2FR102",
+          "nvme": null,
+          "size_bytes": 2000398934016,
+          "smart": null
+        },
+        {
+          "bus": "sata",
+          "media": "ssd",
+          "model": "Samsung SSD 870 EVO 500GB",
+          "nvme": null,
+          "size_bytes": 500107862016,
+          "smart": null
+        },
+        {
+          "bus": "nvme",
+          "media": "ssd",
+          "model": "WD Blue SN580 1TB",
+          "nvme": null,
+          "size_bytes": 1000204886016,
+          "smart": null
+        },
+        {
+          "bus": "nvme",
+          "media": "ssd",
+          "model": "Samsung SSD 990 PRO 1TB",
+          "nvme": {
+            "available_spare_pct": 100,
+            "available_spare_threshold_pct": 10,
+            "critical_warning": 0,
+            "media_errors": 0,
+            "percentage_used": 2,
+            "power_on_hours": 1530,
+            "temperature_c": 44
+          },
+          "size_bytes": 1000204886016,
+          "smart": null
+        }
+      ],
+      "volumes": [
+        {
+          "bus": null,
+          "free_bytes": 612345597952,
+          "letter": "C:",
+          "size_bytes": 999456043008
+        },
+        {
+          "bus": null,
+          "free_bytes": 210987654144,
+          "letter": "D:",
+          "size_bytes": 500105216000
+        },
+        {
+          "bus": null,
+          "free_bytes": 1203456789504,
+          "letter": "E:",
+          "size_bytes": 2000396800000
+        }
+      ]
+    }
+  },
+  "system": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "bios_date": "2026-08-15",
+      "bios_version": "TEST-1.02",
+      "board": "Example Boards Ltd. EX-B650 TEST",
+      "chassis": "desktop",
+      "cores": 8,
+      "cpu_name": "AMD Ryzen 7 7700X 8-Core Processor",
+      "displays": [
+        {
+          "height_cm": 34,
+          "name": "Test Monitor 27",
+          "width_cm": 60
+        }
+      ],
+      "firmware": "legacy",
+      "maker": "Example PCs Ltd.",
+      "model": "EX-Tower 5",
+      "threads": 16
+    }
+  },
+  "windows": {
+    "check": {
+      "code": null,
+      "status": "ok"
+    },
+    "data": {
+      "build": 26200,
+      "display_version": "25H2",
+      "edition_id": "Professional",
+      "esu": null,
+      "installation_type": "Client",
+      "last_update_installed": "2026-09-30",
+      "product": "Windows 11 Pro",
+      "secure_boot": true,
+      "tpm": null,
+      "ubr": 6584,
+      "uptime_seconds": 554934
+    }
+  }
+}

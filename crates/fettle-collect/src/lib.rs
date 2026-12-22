@@ -3,6 +3,7 @@
 //! Sources (Windows only) return raw JSON, all in parallel: the shape a saved scan (`dump`) keeps.
 //! The mapping turns that raw data into typed facts on any OS, and the privacy pass runs last.
 
+pub mod crashes;
 pub mod dump;
 pub mod map;
 pub mod names;

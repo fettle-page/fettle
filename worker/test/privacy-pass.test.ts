@@ -30,6 +30,21 @@ describe("the server's own privacy pass", () => {
     expect(parseReport(JSON.parse(text)).ok).toBe(true);
   });
 
+  it("cleans the text fields added in 1.2 too, and keeps the rest of those sections", async () => {
+    const report = tiredReport();
+    const ok = (data: object) => ({ check: { status: "ok" }, data });
+    report.facts.system = ok({ maker: "Maker john.smith@example.com", model: "C:\\Users\\jsmith\\model", firmware: "uefi" });
+    report.facts.devices = ok({ items: [{ name: "Pad 00:1A:2B:3C:4D:5E", class: "Class john.smith@example.com", code: 28 }] });
+    report.facts.crashes = ok({ blue_screens: 2, unexpected_shutdowns: 1, last: "2026-12-20", days: 30 });
+    report.facts.network = ok({ adapters: [{ name: "NIC at 192.0.2.44", kind: "ethernet", link_mbps: 100 }] });
+    const { id } = await share({}, report);
+    const facts = JSON.parse(await stored(id)).facts;
+    expect(facts.system.data).toEqual({ maker: "Maker <email>", model: "C:\\Users\\<user>\\model", firmware: "uefi", displays: [] });
+    expect(facts.devices.data).toEqual({ items: [{ name: "Pad <mac>", class: "Class <email>", code: 28 }] });
+    expect(facts.crashes).toEqual(report.facts.crashes);
+    expect(facts.network.data).toEqual({ adapters: [{ name: "NIC at <ip>", kind: "ethernet", link_mbps: 100 }] });
+  });
+
   // Since 1.0.4 a failed check says why with a code, never Windows' text.
   it("keeps the code a 1.0.4 report gives for a failed check", async () => {
     const report = tiredReport();

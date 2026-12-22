@@ -35,7 +35,71 @@ export const ReportSchema = z.object({ "app_version": z.string().max(64), "colle
         message: "Invalid input: Should pass single schema. Passed " + passed,
       });
     }
-  }).describe("Why a section couldn't be read: a code, so no text from Windows travels in a report."), z.null()]).describe("Why the section couldn't be read (since 1.0.4).").optional(), "detail": z.union([z.string().max(256).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass."), z.null().describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.")]).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.").optional(), "status": z.enum(["ok","needs_admin","not_present","failed"]).describe("\"Not present\" (a desktop has no battery) and \"needs admin\" must stay different.") }), "data": z.union([z.object({ "cycle_count": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional(), "design_capacity_mwh": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional(), "full_charge_capacity_mwh": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional() }), z.null()]).optional() }).describe("One report section: whether it could be read, and what was found."), z.null().describe("One report section: whether it could be read, and what was found.")]).describe("One report section: whether it could be read, and what was found.").optional(), "graphics": z.union([z.object({ "check": z.object({ "code": z.union([z.any().superRefine((x, ctx) => {
+  }).describe("Why a section couldn't be read: a code, so no text from Windows travels in a report."), z.null()]).describe("Why the section couldn't be read (since 1.0.4).").optional(), "detail": z.union([z.string().max(256).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass."), z.null().describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.")]).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.").optional(), "status": z.enum(["ok","needs_admin","not_present","failed"]).describe("\"Not present\" (a desktop has no battery) and \"needs admin\" must stay different.") }), "data": z.union([z.object({ "cycle_count": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional(), "design_capacity_mwh": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional(), "full_charge_capacity_mwh": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional() }), z.null()]).optional() }).describe("One report section: whether it could be read, and what was found."), z.null().describe("One report section: whether it could be read, and what was found.")]).describe("One report section: whether it could be read, and what was found.").optional(), "crashes": z.union([z.object({ "check": z.object({ "code": z.union([z.any().superRefine((x, ctx) => {
+    const schemas = [z.literal("timed_out").describe("Windows didn't answer in time."), z.literal("access_denied").describe("Windows refused to tell this account."), z.literal("not_available").describe("This PC or this version of Windows doesn't offer it."), z.literal("crashed").describe("Fettle's own code failed while reading it."), z.literal("other").describe("Any other error.")];
+    const { errors, failed } = schemas.reduce<{
+      errors: z.core.$ZodIssue[];
+      failed: number;
+    }>(
+      ({ errors, failed }, schema) =>
+        ((result) =>
+          result.error
+            ? {
+                errors: [...errors, ...result.error.issues],
+                failed: failed + 1,
+              }
+            : { errors, failed })(
+          schema.safeParse(x),
+        ),
+      { errors: [], failed: 0 },
+    );
+    const passed = schemas.length - failed;
+    if (passed !== 1) {
+      ctx.addIssue(errors.length ? {
+        path: [],
+        code: "invalid_union",
+        errors: [errors],
+        message: "Invalid input: Should pass single schema. Passed " + passed,
+      } : {
+        path: [],
+        code: "custom",
+        errors: [errors],
+        message: "Invalid input: Should pass single schema. Passed " + passed,
+      });
+    }
+  }).describe("Why a section couldn't be read: a code, so no text from Windows travels in a report."), z.null()]).describe("Why the section couldn't be read (since 1.0.4).").optional(), "detail": z.union([z.string().max(256).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass."), z.null().describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.")]).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.").optional(), "status": z.enum(["ok","needs_admin","not_present","failed"]).describe("\"Not present\" (a desktop has no battery) and \"needs admin\" must stay different.") }), "data": z.union([z.object({ "blue_screens": z.number().int().gte(0).lte(4294967295).optional(), "days": z.number().int().gte(0).lte(4294967295).describe("How many days the log really covers, at most 30.").optional(), "last": z.union([z.string().regex(new RegExp("^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$")).max(64).describe("Date (YYYY-MM-DD, the PC's own) of the latest one, as Windows logged it at the next start."), z.null().describe("Date (YYYY-MM-DD, the PC's own) of the latest one, as Windows logged it at the next start.")]).describe("Date (YYYY-MM-DD, the PC's own) of the latest one, as Windows logged it at the next start.").optional(), "unexpected_shutdowns": z.number().int().gte(0).lte(4294967295).optional() }).describe("Blue screens and sudden shutdowns in the last 30 days, from the System event log."), z.null().describe("Blue screens and sudden shutdowns in the last 30 days, from the System event log.")]).describe("Blue screens and sudden shutdowns in the last 30 days, from the System event log.").optional() }).describe("One report section: whether it could be read, and what was found."), z.null().describe("One report section: whether it could be read, and what was found.")]).describe("One report section: whether it could be read, and what was found.").optional(), "devices": z.union([z.object({ "check": z.object({ "code": z.union([z.any().superRefine((x, ctx) => {
+    const schemas = [z.literal("timed_out").describe("Windows didn't answer in time."), z.literal("access_denied").describe("Windows refused to tell this account."), z.literal("not_available").describe("This PC or this version of Windows doesn't offer it."), z.literal("crashed").describe("Fettle's own code failed while reading it."), z.literal("other").describe("Any other error.")];
+    const { errors, failed } = schemas.reduce<{
+      errors: z.core.$ZodIssue[];
+      failed: number;
+    }>(
+      ({ errors, failed }, schema) =>
+        ((result) =>
+          result.error
+            ? {
+                errors: [...errors, ...result.error.issues],
+                failed: failed + 1,
+              }
+            : { errors, failed })(
+          schema.safeParse(x),
+        ),
+      { errors: [], failed: 0 },
+    );
+    const passed = schemas.length - failed;
+    if (passed !== 1) {
+      ctx.addIssue(errors.length ? {
+        path: [],
+        code: "invalid_union",
+        errors: [errors],
+        message: "Invalid input: Should pass single schema. Passed " + passed,
+      } : {
+        path: [],
+        code: "custom",
+        errors: [errors],
+        message: "Invalid input: Should pass single schema. Passed " + passed,
+      });
+    }
+  }).describe("Why a section couldn't be read: a code, so no text from Windows travels in a report."), z.null()]).describe("Why the section couldn't be read (since 1.0.4).").optional(), "detail": z.union([z.string().max(256).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass."), z.null().describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.")]).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.").optional(), "status": z.enum(["ok","needs_admin","not_present","failed"]).describe("\"Not present\" (a desktop has no battery) and \"needs admin\" must stay different.") }), "data": z.union([z.object({ "items": z.array(z.object({ "class": z.union([z.string().max(64).describe("Windows' device class (\"Net\", \"WPD\")."), z.null().describe("Windows' device class (\"Net\", \"WPD\").")]).describe("Windows' device class (\"Net\", \"WPD\").").optional(), "code": z.number().int().gte(0).lte(4294967295).describe("Device Manager's problem code (28 is \"no driver\").").optional(), "name": z.union([z.string().max(128).describe("Missing when the name could be one a person gave (\"Mario's iPhone\")."), z.null().describe("Missing when the name could be one a person gave (\"Mario's iPhone\").")]).describe("Missing when the name could be one a person gave (\"Mario's iPhone\").").optional() })).max(256).optional() }).describe("Devices Windows reports a problem with. Ones switched off or unplugged by the user aren't here."), z.null().describe("Devices Windows reports a problem with. Ones switched off or unplugged by the user aren't here.")]).describe("Devices Windows reports a problem with. Ones switched off or unplugged by the user aren't here.").optional() }).describe("One report section: whether it could be read, and what was found."), z.null().describe("One report section: whether it could be read, and what was found.")]).describe("One report section: whether it could be read, and what was found.").optional(), "graphics": z.union([z.object({ "check": z.object({ "code": z.union([z.any().superRefine((x, ctx) => {
     const schemas = [z.literal("timed_out").describe("Windows didn't answer in time."), z.literal("access_denied").describe("Windows refused to tell this account."), z.literal("not_available").describe("This PC or this version of Windows doesn't offer it."), z.literal("crashed").describe("Fettle's own code failed while reading it."), z.literal("other").describe("Any other error.")];
     const { errors, failed } = schemas.reduce<{
       errors: z.core.$ZodIssue[];
@@ -131,7 +195,39 @@ export const ReportSchema = z.object({ "app_version": z.string().max(64), "colle
         message: "Invalid input: Should pass single schema. Passed " + passed,
       });
     }
-  }), z.null()]).optional(), "manufacturer": z.union([z.string().max(128), z.null()]).optional(), "part_number": z.union([z.string().max(128), z.null()]).optional(), "speed_mts": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional() }).describe("Speed fields are provisional until a machine with XMP/EXPO off has been seen.")).max(256).optional(), "slots_total": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional() }), z.null()]).optional() }).describe("One report section: whether it could be read, and what was found."), z.null().describe("One report section: whether it could be read, and what was found.")]).describe("One report section: whether it could be read, and what was found.").optional(), "startup": z.union([z.object({ "check": z.object({ "code": z.union([z.any().superRefine((x, ctx) => {
+  }), z.null()]).optional(), "manufacturer": z.union([z.string().max(128), z.null()]).optional(), "part_number": z.union([z.string().max(128), z.null()]).optional(), "speed_mts": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional() }).describe("Speed fields are provisional until a machine with XMP/EXPO off has been seen.")).max(256).optional(), "slots_total": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional() }), z.null()]).optional() }).describe("One report section: whether it could be read, and what was found."), z.null().describe("One report section: whether it could be read, and what was found.")]).describe("One report section: whether it could be read, and what was found.").optional(), "network": z.union([z.object({ "check": z.object({ "code": z.union([z.any().superRefine((x, ctx) => {
+    const schemas = [z.literal("timed_out").describe("Windows didn't answer in time."), z.literal("access_denied").describe("Windows refused to tell this account."), z.literal("not_available").describe("This PC or this version of Windows doesn't offer it."), z.literal("crashed").describe("Fettle's own code failed while reading it."), z.literal("other").describe("Any other error.")];
+    const { errors, failed } = schemas.reduce<{
+      errors: z.core.$ZodIssue[];
+      failed: number;
+    }>(
+      ({ errors, failed }, schema) =>
+        ((result) =>
+          result.error
+            ? {
+                errors: [...errors, ...result.error.issues],
+                failed: failed + 1,
+              }
+            : { errors, failed })(
+          schema.safeParse(x),
+        ),
+      { errors: [], failed: 0 },
+    );
+    const passed = schemas.length - failed;
+    if (passed !== 1) {
+      ctx.addIssue(errors.length ? {
+        path: [],
+        code: "invalid_union",
+        errors: [errors],
+        message: "Invalid input: Should pass single schema. Passed " + passed,
+      } : {
+        path: [],
+        code: "custom",
+        errors: [errors],
+        message: "Invalid input: Should pass single schema. Passed " + passed,
+      });
+    }
+  }).describe("Why a section couldn't be read: a code, so no text from Windows travels in a report."), z.null()]).describe("Why the section couldn't be read (since 1.0.4).").optional(), "detail": z.union([z.string().max(256).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass."), z.null().describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.")]).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.").optional(), "status": z.enum(["ok","needs_admin","not_present","failed"]).describe("\"Not present\" (a desktop has no battery) and \"needs admin\" must stay different.") }), "data": z.union([z.object({ "adapters": z.array(z.object({ "kind": z.union([z.literal("ethernet"), z.literal("wifi"), z.literal("other"), z.literal(null)]).optional(), "link_mbps": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional(), "name": z.union([z.string().max(128).describe("The adapter's product name, never the connection's."), z.null().describe("The adapter's product name, never the connection's.")]).describe("The adapter's product name, never the connection's.").optional() })).max(256).optional() }).describe("The network adapters connected during the scan."), z.null().describe("The network adapters connected during the scan.")]).describe("The network adapters connected during the scan.").optional() }).describe("One report section: whether it could be read, and what was found."), z.null().describe("One report section: whether it could be read, and what was found.")]).describe("One report section: whether it could be read, and what was found.").optional(), "startup": z.union([z.object({ "check": z.object({ "code": z.union([z.any().superRefine((x, ctx) => {
     const schemas = [z.literal("timed_out").describe("Windows didn't answer in time."), z.literal("access_denied").describe("Windows refused to tell this account."), z.literal("not_available").describe("This PC or this version of Windows doesn't offer it."), z.literal("crashed").describe("Fettle's own code failed while reading it."), z.literal("other").describe("Any other error.")];
     const { errors, failed } = schemas.reduce<{
       errors: z.core.$ZodIssue[];
@@ -227,7 +323,7 @@ export const ReportSchema = z.object({ "app_version": z.string().max(64), "colle
         message: "Invalid input: Should pass single schema. Passed " + passed,
       });
     }
-  }).describe("Why a section couldn't be read: a code, so no text from Windows travels in a report."), z.null()]).describe("Why the section couldn't be read (since 1.0.4).").optional(), "detail": z.union([z.string().max(256).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass."), z.null().describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.")]).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.").optional(), "status": z.enum(["ok","needs_admin","not_present","failed"]).describe("\"Not present\" (a desktop has no battery) and \"needs admin\" must stay different.") }), "data": z.union([z.object({ "bios_date": z.union([z.string().regex(new RegExp("^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$")).max(64), z.null()]).optional(), "bios_version": z.union([z.string().max(64), z.null()]).optional(), "board": z.union([z.string().max(128), z.null()]).optional(), "chassis": z.union([z.literal("desktop"), z.literal("laptop"), z.literal("unknown"), z.literal(null)]).optional(), "cores": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional(), "cpu_name": z.union([z.string().max(128), z.null()]).optional(), "displays": z.array(z.object({ "height_cm": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional(), "name": z.union([z.string().max(128), z.null()]).optional(), "width_cm": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional() })).max(256).optional(), "threads": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional() }), z.null()]).optional() }).describe("One report section: whether it could be read, and what was found."), z.null().describe("One report section: whether it could be read, and what was found.")]).describe("One report section: whether it could be read, and what was found.").optional(), "windows": z.union([z.object({ "check": z.object({ "code": z.union([z.any().superRefine((x, ctx) => {
+  }).describe("Why a section couldn't be read: a code, so no text from Windows travels in a report."), z.null()]).describe("Why the section couldn't be read (since 1.0.4).").optional(), "detail": z.union([z.string().max(256).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass."), z.null().describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.")]).describe("Windows' own error text, as reports from Fettle 1.0.3 and earlier carried it. Newer reports\nleave it out (they have `code`); older ones keep it, cleaned by the privacy pass.").optional(), "status": z.enum(["ok","needs_admin","not_present","failed"]).describe("\"Not present\" (a desktop has no battery) and \"needs admin\" must stay different.") }), "data": z.union([z.object({ "bios_date": z.union([z.string().regex(new RegExp("^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$")).max(64), z.null()]).optional(), "bios_version": z.union([z.string().max(64), z.null()]).optional(), "board": z.union([z.string().max(128), z.null()]).optional(), "chassis": z.union([z.literal("desktop"), z.literal("laptop"), z.literal("unknown"), z.literal(null)]).optional(), "cores": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional(), "cpu_name": z.union([z.string().max(128), z.null()]).optional(), "displays": z.array(z.object({ "height_cm": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional(), "name": z.union([z.string().max(128), z.null()]).optional(), "width_cm": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional() })).max(256).optional(), "firmware": z.union([z.literal("uefi"), z.literal("legacy"), z.literal(null)]).describe("How Windows was started (since 1.2).").optional(), "maker": z.union([z.string().max(128).describe("Who made the PC and what they call it (since 1.2)."), z.null().describe("Who made the PC and what they call it (since 1.2).")]).describe("Who made the PC and what they call it (since 1.2).").optional(), "model": z.union([z.string().max(128), z.null()]).optional(), "threads": z.union([z.number().int().gte(0).lte(4294967295), z.null()]).optional() }), z.null()]).optional() }).describe("One report section: whether it could be read, and what was found."), z.null().describe("One report section: whether it could be read, and what was found.")]).describe("One report section: whether it could be read, and what was found.").optional(), "windows": z.union([z.object({ "check": z.object({ "code": z.union([z.any().superRefine((x, ctx) => {
     const schemas = [z.literal("timed_out").describe("Windows didn't answer in time."), z.literal("access_denied").describe("Windows refused to tell this account."), z.literal("not_available").describe("This PC or this version of Windows doesn't offer it."), z.literal("crashed").describe("Fettle's own code failed while reading it."), z.literal("other").describe("Any other error.")];
     const { errors, failed } = schemas.reduce<{
       errors: z.core.$ZodIssue[];

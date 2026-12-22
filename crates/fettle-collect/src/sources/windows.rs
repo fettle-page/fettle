@@ -1,4 +1,5 @@
 use serde_json::{Map, Value, json};
+use windows::Win32::System::SystemInformation::{FIRMWARE_TYPE, GetFirmwareType};
 use winreg::enums::{HKEY_LOCAL_MACHINE, RegType};
 use winreg::types::FromRegValue;
 use winreg::{RegKey, RegValue};
@@ -44,4 +45,11 @@ pub fn secure_boot() -> Result<Value, String> {
     let key = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(path).map_err(|e| format!("open {path}: {e}"))?;
     let enabled: u32 = key.get_value("UEFISecureBootEnabled").map_err(|e| format!("UEFISecureBootEnabled: {e}"))?;
     Ok(json!({"uefi_secure_boot_enabled": enabled}))
+}
+
+/// How Windows was started: 1 is legacy BIOS, 2 is UEFI, 0 unknown.
+pub fn firmware() -> Result<Value, String> {
+    let mut kind = FIRMWARE_TYPE::default();
+    unsafe { GetFirmwareType(&mut kind) }.map_err(|e| format!("GetFirmwareType: {e}"))?;
+    Ok(json!({"firmware_type": kind.0}))
 }

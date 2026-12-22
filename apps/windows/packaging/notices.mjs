@@ -52,13 +52,20 @@ export function checkSkiaKey(key) {
   }
 }
 
-/** The newest skia-bindings build key under target/<profile>, or null if Skia hasn't been built there. */
-export function newestSkiaKey(profile) {
-  const build = join(root, "target", profile, "build");
+/**
+ * The newest skia-bindings build key under target/<profile>, or null if Skia hasn't been built there.
+ * Cargo 1.100 keeps each build in build/skia-bindings/<hash>/, older ones in build/skia-bindings-<hash>/.
+ */
+export function newestSkiaKey(profile, target = join(root, "target")) {
+  const build = join(target, profile, "build");
   if (!existsSync(build)) return null;
-  const keys = readdirSync(build)
-    .filter((d) => d.startsWith("skia-bindings-"))
-    .map((d) => join(build, d, "out", "skia", "key.txt"))
+  const crate = join(build, "skia-bindings");
+  const dirs = [
+    ...readdirSync(build).filter((d) => d.startsWith("skia-bindings-")).map((d) => join(build, d)),
+    ...(existsSync(crate) ? readdirSync(crate).map((d) => join(crate, d)) : []),
+  ];
+  const keys = dirs
+    .map((d) => join(d, "out", "skia", "key.txt"))
     .filter((f) => existsSync(f))
     .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
   return keys.length ? readFileSync(keys[0], "utf8") : null;

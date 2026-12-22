@@ -19,7 +19,7 @@ jobs:
     runs-on: windows-2025
     # The exact Rust version for every cargo command here (rust-toolchain.toml names the same version for local builds).
     env:
-      RUSTUP_TOOLCHAIN: "1.99.0-x86_64-pc-windows-msvc"
+      RUSTUP_TOOLCHAIN: "1.100.1-x86_64-pc-windows-msvc"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,7 +30,7 @@ jobs:
           node-version: 24
           cache: npm
       # The exact Rust version (RUSTUP_TOOLCHAIN above); the website builds its receipts as WebAssembly.
-      - run: rustup toolchain install 1.99.0-x86_64-pc-windows-msvc --profile minimal --target wasm32-unknown-unknown --component clippy
+      - run: rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal --target wasm32-unknown-unknown --component clippy
       # The checked downloads: Skia's prebuilt libraries (for cargo) and Inno Setup (for the installer).
       - uses: ./.github/actions/windows-deps
       - run: npm ci

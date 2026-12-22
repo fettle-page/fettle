@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { SKIA_FEATURES, cargoPath, checkSkiaKey, collectCrates, loadAssets, newestSkiaKey, renderNotices, writeNotices } from "../notices.mjs";
@@ -183,6 +183,22 @@ describe("the Skia build the bundled list was written for", () => {
       if (k) assert.doesNotThrow(() => checkSkiaKey(k), profile);
     }
   });
+});
+
+describe("newestSkiaKey", () => {
+  // Cargo 1.100 moved each crate's build output from build/<crate>-<hash>/ to build/<crate>/<hash>/.
+  for (const [cargo, crate] of [["before 1.100", "skia-bindings-0123456789abcdef"], ["since 1.100", "skia-bindings/0123456789abcdef"]]) {
+    it(`finds the key where Cargo ${cargo} keeps it`, (t) => {
+      const target = join(import.meta.dirname, "../../../../target/tmp/skia-key-test");
+      rmSync(target, { recursive: true, force: true });
+      t.after(() => rmSync(target, { recursive: true, force: true }));
+      assert.equal(newestSkiaKey("release", target), null);
+      const dir = join(target, "release", "build", crate, "out", "skia");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "key.txt"), "the key");
+      assert.equal(newestSkiaKey("release", target), "the key");
+    });
+  }
 });
 
 describe("writeNotices on this repo", { skip: !cargoPath() && "cargo not found" }, () => {

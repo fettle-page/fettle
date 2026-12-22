@@ -31,7 +31,7 @@ node worker/scripts/seed.mjs --file target/scan.json   # a report saved by fettl
 npm test -w @fettle/worker        # runs in workerd with local R2 and rate limiting
 ```
 
-The worker's tests stay on vitest 4.1 while the other workspaces use vitest 5. Under vitest 5, `@cloudflare/vitest-plugin` 1.4.0 (the latest, even though it lists vitest 5 as supported) fails every test file with "File path must be a file: URL" (checked 2026-10-12 on Windows, which CI also uses). Move the worker to vitest 5 once a plugin release newer than 1.4.0 runs these tests.
+The worker's tests run on vitest 5, like the other workspaces, with vitest's module cache turned off (`fsModuleCache: false` in `vitest.config.ts`). With the cache on, `@cloudflare/vitest-plugin` 1.13.2 fails to load most test files with "SyntaxError: Invalid or unexpected token" (checked 2026-12-22 on Windows, which CI also uses). Try removing the setting when a newer plugin is out.
 
 R2 and the rate limiters are simulated locally; nothing touches a Cloudflare account.
 

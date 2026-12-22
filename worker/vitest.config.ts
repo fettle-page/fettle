@@ -10,5 +10,6 @@ export default defineConfig({
   // loads one copy (its CommonJS files would otherwise load twice and break hooks).
   resolve: { dedupe: ["react", "react-dom"] },
   // Each file's first test also loads the Worker, the brain and React: over 5 s on a busy CI machine.
-  test: { testTimeout: 30_000, setupFiles: ["./test/setup.ts"], deps: { optimizer: { ssr: { enabled: true, include: REACT } } } },
+  // fsModuleCache: with vitest's cache on, the Cloudflare plugin (1.13.2) fails to load most test files with a SyntaxError.
+  test: { testTimeout: 30_000, fsModuleCache: false, setupFiles: ["./test/setup.ts"], deps: { optimizer: { ssr: { enabled: true, include: REACT } } } },
 });

@@ -395,7 +395,9 @@ export component AppWindow inherits Window {
                         height: parent.height - self.y;
                         content-y <=> root.mat-scroll;
                         content-width: self.visible-width;
-                        content-height: paper-box.height + 41px;
+                        // Room under the paper for its shadow; the blank receipt gives that up
+                        // rather than scroll.
+                        content-height: root.mat == "blank" && root.view != "compare" ? clamp(self.visible-height, paper-box.height - 7px, paper-box.height + 41px) : paper-box.height + 41px;
                         paper-box := Rectangle {
                             x: (scroll.visible-width - 372px) / 2;
                             // The paper's torn top (7 px) stays up in the slit: it's still in the printer.
@@ -406,6 +408,7 @@ export component AppWindow inherits Window {
                                 visible: root.mat == "blank" && root.view != "compare";
                                 machine: root.blank-machine;
                                 sections: root.blank-sections;
+                                room: scroll.height;
                             }
                             // Before and after comes out of the printer in place of the receipt.
                             slip := ComparisonSlip {

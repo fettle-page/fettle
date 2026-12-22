@@ -212,12 +212,41 @@ fn checking_this_pc_shows_progress_then_the_receipt() {
     let h = harness(Locale::En);
     press(&h.app, "Check this PC");
     // The scan waits in the queue: the checking list is up, nothing ticked yet.
-    assert!(has(&h.app, "0 of 7 sections done"));
+    assert!(has(&h.app, "0 of 10 sections done"));
     assert!(!has(&h.app, "Check this PC"));
     h.background.run_all(&h.app);
     assert!(has(&h.app, "Fine so far, but Fettle couldn't read the disks' health."), "the receipt's summary");
     assert!(has(&h.app, "Run a Deep check to read the disks' health."), "the answer in the panel");
     assert!(has(&h.app, "Share a link"));
+}
+
+#[test]
+fn the_checking_list_and_the_blank_receipt_fit_the_window() {
+    // The smallest window and the opening one: all nine sections of the blank receipt are above the
+    // status bar (30 px) with nothing to scroll to, each hint on one line, and so is the whole list.
+    for (lang, button, blank, hints, usually) in [
+        (Locale::En, "Check this PC", "A blank receipt: what Fettle will check", ["Each drive's health, wear and space", "Blue screens and sudden shutdowns", "Cable or Wi-Fi, and how fast"], "Usually takes about a second"),
+        (Locale::It, "Controlla questo PC", "Uno scontrino vuoto: cosa controllerà Fettle", ["Stato, usura e spazio di ogni unità", "Schermate blu, spegnimenti improvvisi", "Cavo o Wi-Fi, e a che velocità"], "Di solito ci vuole circa un secondo"),
+    ] {
+        for (width, height) in [(960.0, 600.0), (1240.0, 720.0)] {
+            let h = harness(lang);
+            h.app.window().window().set_size(slint::LogicalSize::new(width, height));
+            let bottom = |label: &str| {
+                let e = ElementHandle::find_by_accessible_label(h.app.window(), label).next().unwrap_or_else(|| panic!("no {label:?} at {width}x{height}"));
+                (e.absolute_position().y + e.size().height, e.size().height)
+            };
+            for checking in [false, true] {
+                if checking {
+                    press(&h.app, button);
+                    assert!(bottom(usually).0 <= height - 30.0, "the list runs to {:?} at {width}x{height}", bottom(usually));
+                }
+                assert!(bottom(blank).0 <= height - 30.0, "the paper runs to {:?} at {width}x{height}", bottom(blank));
+                for hint in hints {
+                    assert!(bottom(hint).1 < 24.0, "{hint:?} wraps: {:?}", bottom(hint));
+                }
+            }
+        }
+    }
 }
 
 #[test]
@@ -818,7 +847,7 @@ fn ctrl(app: &Fettle, letter: &str) {
 fn enter_starts_the_check() {
     let h = harness(Locale::En);
     key(&h.app, slint::platform::Key::Return);
-    assert!(has(&h.app, "0 of 7 sections done"));
+    assert!(has(&h.app, "0 of 10 sections done"));
 }
 
 #[test]
@@ -839,7 +868,7 @@ fn shortcuts_work_after_a_check() {
     ctrl(&h.app, "s");
     assert_eq!(dialogs.asked.borrow().len(), 1, "Ctrl+S saves");
     ctrl(&h.app, "r");
-    assert!(has(&h.app, "0 of 7 sections done"), "Ctrl+R checks again");
+    assert!(has(&h.app, "0 of 10 sections done"), "Ctrl+R checks again");
 }
 
 #[test]
@@ -963,6 +992,9 @@ fn arrow_keys_move_between_the_numbers_tabs() {
     key(&h.app, slint::platform::Key::LeftArrow);
     key(&h.app, slint::platform::Key::LeftArrow);
     assert_eq!(selected_tab(&h.app), "Graphics", "wraps around");
+    // The focus moves with the choice: Space confirms Graphics, not Storage where the click was.
+    key(&h.app, " ");
+    assert_eq!(selected_tab(&h.app), "Graphics", "the focus followed the arrow");
 }
 
 #[test]
@@ -1015,7 +1047,7 @@ fn status_messages_are_announced() {
     let live = |app: &Fettle, label: &str| ElementHandle::find_by_accessible_label(app.window(), label).next().and_then(|e| e.accessible_live_region());
     let h = harness(Locale::En);
     press(&h.app, "Check this PC");
-    assert_eq!(live(&h.app, "0 of 7 sections done"), Some(Live::Polite), "progress");
+    assert_eq!(live(&h.app, "0 of 10 sections done"), Some(Live::Polite), "progress");
     h.background.run_all(&h.app);
     press(&h.app, "Copy");
     assert_eq!(live(&h.app, "Copied. Paste it where you're asking for help."), Some(Live::Polite), "the dock's message");
@@ -1253,22 +1285,125 @@ fn tired_report() -> Report {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
+/// One handle per number tab (the query can meet the same tab more than once).
+fn number_tabs(app: &Fettle) -> Vec<ElementHandle> {
+    use i_slint_backend_testing::AccessibleRole as R;
+    let mut tabs: Vec<ElementHandle> = Vec::new();
+    for t in i_slint_backend_testing::ElementQuery::from_root(app.window()).match_descendants().match_predicate(|e| e.accessible_role() == Some(R::Tab)).find_all() {
+        if !tabs.iter().any(|seen| seen.accessible_label() == t.accessible_label()) {
+            tabs.push(t);
+        }
+    }
+    tabs
+}
+
+fn tab_names(tabs: &[ElementHandle]) -> Vec<String> {
+    tabs.iter().map(|t| t.accessible_label().unwrap().to_string()).collect()
+}
+
+/// A laptop with something to say in every section: nine number tabs.
+fn laptop_with_everything() -> Report {
+    let mut report = case_report("dump-checks-laptop-user");
+    report.facts.crashes = case_report("v12-three-crashes").facts.crashes;
+    report.facts.network = case_report("v12-slow-cable-and-wifi").facts.network;
+    report
+}
+
+#[test]
+fn nine_number_tabs_take_three_rows_inside_the_panel() {
+    for (lang, button, names) in [
+        (Locale::En, "Check this PC", ["Storage", "Battery", "Memory", "Windows", "Startup", "Graphics", "Devices", "Crashes", "Network"]),
+        (Locale::It, "Controlla questo PC", ["Dischi", "Batteria", "Memoria", "Windows", "Avvio", "Grafica", "Dispositivi", "Arresti anomali", "Rete"]),
+    ] {
+        let h = harness_with(lang, temp_dir(), move |deps| deps.scanner = Arc::new(FakeScanner(laptop_with_everything())));
+        h.app.window().window().set_size(slint::LogicalSize::new(960.0, 2400.0));
+        press(&h.app, button);
+        h.background.run_all(&h.app);
+        let tabs = number_tabs(&h.app);
+        assert_eq!(tab_names(&tabs), names);
+        let rows: std::collections::BTreeSet<i64> = tabs.iter().map(|t| t.absolute_position().y.round() as i64).collect();
+        assert_eq!(rows.len(), 3, "three tabs to a row");
+        for (t, name) in tabs.iter().zip(names) {
+            assert!(t.size().width >= name.chars().count() as f32 * 7.0 + 16.0, "{name}: {:?}", t.size());
+            assert!(t.absolute_position().x + t.size().width <= 960.0 - 26.0, "{name} runs past the panel");
+        }
+        // The arrows go through all nine and round again, both ways.
+        click(&h.app, &tabs[0]);
+        for name in names.iter().skip(1).chain([&names[0]]) {
+            key(&h.app, slint::platform::Key::RightArrow);
+            assert_eq!(selected_tab(&h.app), *name);
+        }
+        key(&h.app, slint::platform::Key::LeftArrow);
+        assert_eq!(selected_tab(&h.app), names[8]);
+        key(&h.app, slint::platform::Key::Home);
+        assert_eq!(selected_tab(&h.app), names[0]);
+    }
+}
+
+#[test]
+fn a_long_name_without_spaces_stays_on_the_paper() {
+    let mut report = laptop_with_everything();
+    let name = "Example_Unbroken_Name_Without_Any_Spaces_0123456789_ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let devices = serde_json::json!({ "check": { "status": "ok" }, "data": { "items": [{ "name": name, "class": "USB", "code": 43 }] } });
+    report.facts.devices = serde_json::from_value(devices).unwrap();
+    let h = harness_with(Locale::En, temp_dir(), move |deps| deps.scanner = Arc::new(FakeScanner(report)));
+    h.app.window().window().set_size(slint::LogicalSize::new(960.0, 6000.0));
+    press(&h.app, "Check this PC");
+    h.background.run_all(&h.app);
+    h.app.window().set_open_all(true);
+    h.app.pump();
+    // The mat is 587 px wide and the paper 372 in its middle, with 22 px inside each edge.
+    let right = (587.0 + 372.0) / 2.0 - 22.0;
+    for text in [format!("Windows has a problem with {name}."), name.to_string(), "stopped by Windows (code\u{a0}43)".into()] {
+        let e = ElementHandle::find_by_accessible_label(h.app.window(), &text).next().unwrap_or_else(|| panic!("no {text:?}"));
+        assert!(e.absolute_position().x + e.size().width <= right + 0.5, "{text:?} runs to {}", e.absolute_position().x + e.size().width);
+    }
+}
+
+#[test]
+fn a_report_saved_before_1_2_shows_none_of_the_new_sections() {
+    let h = harness_with(Locale::En, temp_dir(), |deps| deps.scanner = Arc::new(FakeScanner(case_report("v12-older-report"))));
+    h.app.window().window().set_size(slint::LogicalSize::new(1240.0, 2400.0));
+    press(&h.app, "Check this PC");
+    h.background.run_all(&h.app);
+    assert!(has(&h.app, "GRAPHICS"));
+    for section in ["DEVICES", "CRASHES", "NETWORK"] {
+        assert!(!has(&h.app, section), "{section} on the receipt");
+    }
+    assert!(!tab_names(&number_tabs(&h.app)).iter().any(|t| ["Devices", "Crashes", "Network"].contains(&t.as_str())));
+}
+
+#[test]
+fn a_deep_check_with_fewer_sections_leaves_a_tab_chosen() {
+    // The network went away between the two checks: the Network tab was the chosen one.
+    let mut offline = laptop_with_everything();
+    offline.elevated = true;
+    offline.collected_at = "2026-10-09T11:59:00Z".into();
+    offline.facts.network = case_report("v12-offline").facts.network;
+    let h = harness_with(Locale::En, temp_dir(), move |deps| {
+        deps.scanner = Arc::new(FakeScanner(laptop_with_everything()));
+        deps.deep_scan = Arc::new(move |_| Ok((offline.clone(), 1.0)));
+    });
+    h.app.window().window().set_size(slint::LogicalSize::new(1240.0, 2400.0));
+    press(&h.app, "Check this PC");
+    h.background.run_all(&h.app);
+    number_tabs(&h.app).last().unwrap().invoke_accessible_default_action();
+    assert_eq!(selected_tab(&h.app), "Network");
+    press(&h.app, "Run a Deep check");
+    h.background.run_all(&h.app);
+    assert_eq!(number_tabs(&h.app).len(), 8);
+    assert_eq!(selected_tab(&h.app), "Storage");
+}
+
 #[test]
 fn six_number_tabs_take_two_rows_so_none_are_squeezed() {
-    use i_slint_backend_testing::AccessibleRole as R;
     let laptop = case_report("dump-laptop-win10-user");
     let h = harness_with(Locale::En, temp_dir(), move |deps| deps.scanner = Arc::new(FakeScanner(laptop)));
     // Tall enough that the side panel's numbers are on screen (the testing API only finds those).
     h.app.window().window().set_size(slint::LogicalSize::new(1240.0, 2400.0));
     press(&h.app, "Check this PC");
     h.background.run_all(&h.app);
-    // One handle per tab (the query can meet the same tab more than once).
-    let mut tabs: Vec<ElementHandle> = Vec::new();
-    for t in i_slint_backend_testing::ElementQuery::from_root(h.app.window()).match_descendants().match_predicate(|e| e.accessible_role() == Some(R::Tab)).find_all() {
-        if !tabs.iter().any(|seen| seen.accessible_label() == t.accessible_label()) {
-            tabs.push(t);
-        }
-    }
+    let tabs = number_tabs(&h.app);
     assert_eq!(tabs.len(), 6);
     let rows: std::collections::BTreeSet<i64> = tabs.iter().map(|t| t.absolute_position().y.round() as i64).collect();
     assert_eq!(rows.len(), 2, "three tabs to a row");

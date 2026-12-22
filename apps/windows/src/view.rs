@@ -139,7 +139,13 @@ fn days_ago(report: &Report, ctx: &Ctx) -> i64 {
 }
 
 fn rows(rows: &[DetailRow]) -> ModelRc<Row> {
-    model(rows.iter().map(|r| Row { label: r.label.clone().into(), value: r.value.clone().into() }).collect())
+    model(rows.iter().map(|r| Row { label: r.label.clone().into(), value: kept_together(&r.value) }).collect())
+}
+
+/// Text for the window, whose lines may otherwise end in "867 Mb/" or "(code": the unit and a short
+/// aside in brackets stay whole.
+fn kept_together(text: &str) -> SharedString {
+    crate::copy::whole_asides(text).replace("b/s", "b/\u{2060}s").into()
 }
 
 fn level_key<T: serde::Serialize>(level: T) -> String {
@@ -165,7 +171,7 @@ fn sections_of(m: &ReceiptModel, lang: Locale) -> Vec<Section> {
                             Line {
                                 level: level_key(l.level).into(),
                                 tag: l.tag.clone().into(),
-                                headline: l.headline.clone().into(),
+                                headline: kept_together(&l.headline),
                                 detail: l.detail.clone().unwrap_or_default().into(),
                                 action: l.action.clone().unwrap_or_default().into(),
                                 order: order - 1,
@@ -531,15 +537,16 @@ pub fn feed(w: &AppWindow) {
     });
 }
 
-/// "The numbers" tabs in rows: up to four fit the panel's width; more go in two rows, the first
-/// one the longer.
+/// "The numbers" tabs in rows: up to four fit the panel's width, up to seven take two rows, and
+/// eight or nine take three (four of the longest Italian names don't fit side by side).
 fn tab_rows(tabs: &[SharedString]) -> Vec<Vec<TabRef>> {
     let refs: Vec<TabRef> = tabs.iter().enumerate().map(|(i, tab)| TabRef { tab: tab.clone(), index: i as i32 }).collect();
-    if refs.len() <= 4 {
-        return vec![refs];
-    }
-    let first = refs.len().div_ceil(2);
-    vec![refs[..first].to_vec(), refs[first..].to_vec()]
+    let per_row = match refs.len() {
+        0..=4 => return vec![refs],
+        5..=7 => refs.len().div_ceil(2),
+        _ => 3,
+    };
+    refs.chunks(per_row).map(<[TabRef]>::to_vec).collect()
 }
 
 #[cfg(test)]
@@ -547,12 +554,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn up_to_four_number_tabs_share_a_row_and_more_take_two() {
+    fn units_and_codes_never_break_across_lines() {
+        assert_eq!(kept_together("at 867 Mb/s right now."), "at 867 Mb/\u{2060}s right now.");
+        assert_eq!(kept_together("stopped by Windows (code 43)"), "stopped by Windows (code\u{a0}43)");
+        // A longer aside still wraps, and so does everything else.
+        assert_eq!(kept_together("cable (a long aside that wraps)"), "cable (a long aside that wraps)");
+        assert_eq!(kept_together("open ( only"), "open ( only");
+    }
+
+    #[test]
+    fn number_tabs_take_as_few_rows_as_their_names_fit_in() {
         let tabs = |n: usize| (0..n).map(|i| SharedString::from(format!("t{i}"))).collect::<Vec<_>>();
         let shape = |n: usize| tab_rows(&tabs(n)).iter().map(Vec::len).collect::<Vec<_>>();
         assert_eq!(shape(4), [4]);
         assert_eq!(shape(5), [3, 2]);
         assert_eq!(shape(6), [3, 3]);
+        assert_eq!(shape(7), [4, 3]);
+        assert_eq!(shape(8), [3, 3, 2]);
+        assert_eq!(shape(9), [3, 3, 3]);
         assert_eq!(tab_rows(&tabs(6))[1][0].index, 3, "each tab keeps its section's place");
     }
 

@@ -429,12 +429,20 @@ export component CheckingPanel inherits VerticalLayout {
     }
 }
 
-// "The numbers": one tab per section that has details, and its rows. Up to four tabs share a row;
-// more take two rows (the panel is too narrow for six), filled by the app.
+// "The numbers": one tab per section that has details (at most nine), and its rows. The app says
+// which tabs share a row, so their names fit the panel.
 component Numbers inherits VerticalLayout {
     in property <[Section]> sections;
     in property <[TabRow]> rows;
     property <int> chosen: 0;
+    // An arrow key is choosing: the newly chosen tab takes the focus.
+    property <bool> arrowed;
+    // A Deep check's receipt can have fewer sections than the one it replaces.
+    changed sections => {
+        if chosen >= sections.length {
+            chosen = 0;
+        }
+    }
     spacing: 12px;
     Rectangle {
         border-radius: 7px;
@@ -447,6 +455,13 @@ component Numbers inherits VerticalLayout {
             spacing: 2px;
             for t in row.tabs: Rectangle {
                 property <int> i: t.index;
+                property <bool> on: i == chosen;
+                changed on => {
+                    if on && root.arrowed {
+                        root.arrowed = false;
+                        tab-focus.focus();
+                    }
+                }
                 border-radius: 5px;
                 background: i == chosen ? Theme.chrome : transparent;
                 drop-shadow-blur: i == chosen ? 2px : 0;
@@ -467,7 +482,11 @@ component Numbers inherits VerticalLayout {
                     }
                     arrow(step) => {
                         let n = sections.length;
-                        chosen = step == -1000 ? 0 : step == 1000 ? n - 1 : Math.mod(chosen + step + n, n);
+                        let to = step == -1000 ? 0 : step == 1000 ? n - 1 : Math.mod(chosen + step + n, n);
+                        if to != chosen {
+                            root.arrowed = true;
+                            chosen = to;
+                        }
                     }
                 }
                 TouchArea {

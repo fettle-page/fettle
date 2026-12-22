@@ -171,8 +171,9 @@ component KV inherits HorizontalLayout {
 
 component SectionHead inherits HorizontalLayout {
     in property <string> title;
+    in property <length> gap: 6px;
     spacing: 8px;
-    padding-bottom: 6px;
+    padding-bottom: gap;
     Text {
         text: title.to-uppercase();
         font-family: Theme.mono;
@@ -232,7 +233,11 @@ component VerdictLine inherits HorizontalLayout {
     }
     VerticalLayout {
         horizontal-stretch: 1;
-        RText { text: line.headline; }
+        RText {
+            text: line.headline;
+            // A name without spaces is as wide as it's long: it wraps rather than leave the paper.
+            min-width: 0px;
+        }
         if line.detail != "": RText {
             text: line.detail;
             color: Theme.ink-soft;
@@ -333,6 +338,8 @@ component Fold inherits VerticalLayout {
                 if g.title != "": RText {
                     text: g.title;
                     font-weight: 600;
+                    // Fixed, or a long name without spaces would push its rows off the paper.
+                    width: 312px;
                 }
                 for r in g.rows: KV {
                     item: r;
@@ -566,6 +573,7 @@ component SlipLine inherits VerticalLayout {
         RText {
             text: item.label;
             horizontal-stretch: 1;
+            min-width: 0px;
         }
         VerticalLayout {
             alignment: start;
@@ -730,10 +738,16 @@ export component BlankReceipt inherits Rectangle {
     accessible-label: Copy.tr("blank.label", Copy.lang);
     in property <[Row]> machine;
     in property <[BlankSection]> sections;
+    // The height it can take without scrolling. Its sections draw closer together to fit: `ease` is
+    // 1 with all the space they'd like (72 px each) and 0 at their closest (41 px, which fits nine
+    // in the smallest window). The masthead and the machine's rows stay where the receipt has them.
+    in property <length> room: 10000px;
+    property <length> each: clamp((room - 192px) / max(1, sections.length), 41px, 72px);
+    property <float> ease: (each - 41px) / 31px;
     width: 372px;
     // The paper is as tall as what's printed on it: down to the end marker, laid out at the
     // paper's width (Slint's preferred height undercounts wrapped lines here).
-    height: end.y + 33px;
+    height: end.y + 24px + 9px * ease;
     PaperSheet {
         width: parent.width;
         height: parent.height;
@@ -777,19 +791,24 @@ export component BlankReceipt inherits Rectangle {
         }
         Dashes { }
         for s in sections: VerticalLayout {
-            padding-top: 18px;
-            SectionHead { title: s.title; }
+            padding-top: 6px + 12px * ease;
+            SectionHead {
+                title: s.title;
+                gap: 6px * ease;
+            }
             HorizontalLayout {
                 spacing: 12px;
-                padding-top: 4px;
+                padding-top: 4px * ease;
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    spacing: 6px;
+                    spacing: 6px * ease;
                     RText {
                         text: s.hint;
                         color: Theme.ink-soft;
+                        line-height-factor: 1 + (Paper.lh - 1) * ease;
                     }
-                    Marks {
+                    // Too close to the next heading, the line would only be noise.
+                    if ease > 0.3: Marks {
                         on: 1px;
                         period: 3px;
                     }
@@ -798,7 +817,7 @@ export component BlankReceipt inherits Rectangle {
                     alignment: start;
                     Rectangle {
                         width: 25px;
-                        height: 20px;
+                        height: 16px + 4px * ease;
                         if !s.done: DashedBox { }
                         if s.done: Rectangle {
                             border-width: 1px;

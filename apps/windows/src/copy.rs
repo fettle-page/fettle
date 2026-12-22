@@ -29,6 +29,20 @@ pub fn any(key: &str, lang: Locale) -> String {
     }
 }
 
+/// A short aside in brackets, "(code 43)", with no-break spaces, so a line never ends in "(code".
+pub fn whole_asides(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('(') {
+        let Some(len) = rest[open..].find(')') else { break };
+        let aside = &rest[open..open + len];
+        out += &rest[..open];
+        out += &if aside.chars().count() <= 14 { aside.replace(' ', "\u{a0}") } else { aside.to_string() };
+        rest = &rest[open + len..];
+    }
+    out + rest
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

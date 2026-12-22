@@ -23,6 +23,7 @@ export const releases: Release[] = [
     notes: {
       en: [
         "Fettle can now be installed with winget: the download page has the command.",
+        "The app and the website now use updated versions of the libraries they are built with, including the one that reads reports. Security problems had been found in a few of the old versions, in parts Fettle doesn't use.",
         "The receipt now says when Windows has a problem with a device, such as a missing driver, and what to do about it.",
         "It counts the blue screens and sudden shutdowns of the last 30 days, says when the last one was, and suggests what to do if there have been two or more.",
         "It shows the network adapter in use and its speed, and says so when a cable connection runs at only 100 Mb/s or less.",
@@ -33,6 +34,7 @@ export const releases: Release[] = [
       ],
       it: [
         "Ora Fettle si può installare con winget: il comando è nella pagina di download.",
+        "L'app e il sito ora usano versioni aggiornate delle librerie con cui sono costruiti, compresa quella che legge i report. In alcune delle vecchie versioni erano stati trovati problemi di sicurezza, in parti che Fettle non usa.",
         "Lo scontrino ora dice se Windows ha un problema con un dispositivo, per esempio un driver mancante, e cosa fare.",
         "Conta le schermate blu e gli spegnimenti improvvisi degli ultimi 30 giorni, dice quando è successo l'ultima volta e, se sono due o più, consiglia cosa fare.",
         "Mostra la scheda di rete in uso e la sua velocità, e segnala quando una connessione via cavo va a soli 100 Mb/s o meno.",

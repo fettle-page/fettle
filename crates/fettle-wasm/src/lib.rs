@@ -113,12 +113,10 @@ mod tests {
     use super::run;
     use serde_json::Value;
 
-    /// The first parity case's report, as the website would send it.
+    /// A parity case's report, as the website would send it.
     fn report() -> String {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fettle-receipt/tests/parity/cases");
-        let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
-        files.sort();
-        let case: Value = serde_json::from_str(&std::fs::read_to_string(&files[0]).unwrap()).unwrap();
+        let file = "../fettle-receipt/tests/parity/cases/dump-dev-workstation-admin-1791282900.json";
+        let case: Value = serde_json::from_str(&std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap()).unwrap();
         case["report"].to_string()
     }
     fn out(s: String) -> Value {
@@ -137,7 +135,7 @@ mod tests {
     fn italian_and_an_offset_are_honoured() {
         let v = out(run(report().as_bytes(), 1, 1, 120, false));
         assert_eq!(v["model"]["locale"], "it");
-        // The first case was checked at 10:35 UTC: 12:35 two hours east, with no "UTC".
+        // The case was checked at 10:35 UTC: 12:35 two hours east, with no "UTC".
         assert_eq!(v["model"]["meta"]["when"], "06/10/2026 12:35");
         assert!(v.get("markdown").is_none());
     }

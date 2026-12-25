@@ -208,18 +208,42 @@ export async function downloadCount(env: Env, ctx?: ExecutionContext): Promise<n
   return (known as Known | undefined)?.count ?? null;
 }
 
-/** A home or download page with its download count filled in (or left hidden when there's no count). */
+/**
+ * Whether the visitor's browser says it already has this copy (`tag` without W/). If-None-Match lists tags, or is * for any copy,
+ * and W/ makes no difference in it (RFC 9110, 13.1.2). Our tags hold no commas, so the list can be split on them.
+ */
+function alreadyHas(request: Request, tag: string): boolean {
+  const named = request.headers.get("if-none-match")?.trim();
+  return named === "*" || (named?.split(",").some((t) => t.trim().replace(/^W\//, "") === tag) ?? false);
+}
+
+/**
+ * A home or download page with its download count filled in (or left hidden when there's no count), or a 304 without the page
+ * when the visitor's browser already has it with this same count.
+ */
 export async function withDownloadCount(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return env.ASSETS.fetch(request);
   // Started first, so reading the stored count overlaps fetching the page.
   const counting = request.method === "GET" ? downloadCount(env, ctx) : Promise.resolve(null);
-  // A bare request: the visitor's conditional headers would otherwise get a 304 that keeps an old count.
+  // A bare request: the visitor's conditional headers are about the page with its count, which the static file knows nothing of.
   const page = await env.ASSETS.fetch(new Request(request.url, { method: request.method }));
   if (!page.ok || !(page.headers.get("content-type") ?? "").includes("text/html")) return page;
   const headers = new Headers(page.headers);
+  const own = headers.get("etag");
   headers.delete("etag");
   headers.delete("content-length");
   const count = await counting;
+  // The page's own ETag would let a browser keep an old count, so ours names the count too ("none" when there isn't one). If the
+  // way the count is written below ever changes, change the tag as well: neither the page nor the count would. Weak, because
+  // Cloudflare compresses the page on the way out. A HEAD request doesn't look the count up, so it gets no ETag.
+  if (own && request.method === "GET") {
+    const tag = `"${own.replace(/^W\/|"/g, "")}-${count ?? "none"}"`;
+    headers.set("etag", `W/${tag}`);
+    if (alreadyHas(request, tag)) {
+      await page.body?.cancel();
+      return new Response(null, { status: 304, headers });
+    }
+  }
   const plain = new Response(page.body, { status: page.status, headers });
   if (count === null) return plain;
   // The section shows the number; screen readers get the whole phrase ("1,234 downloads").

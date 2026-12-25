@@ -3,7 +3,7 @@ import { createScheduledController } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import raw from "../wrangler.jsonc?raw";
 import worker from "../src/index.ts";
-import { ageDownloadCount, CACHE_KEY, COUNT_KEY, downloadCount, refreshDownloadCount, resetDownloadCount } from "../src/downloads.ts";
+import { ageDownloadCount, CACHE_KEY, COUNT_KEY, downloadCount, refreshDownloadCount, resetDownloadCount, withDownloadCount } from "../src/downloads.ts";
 import { keyFor, newId } from "../src/ids.ts";
 import { call } from "./helpers.ts";
 
@@ -236,11 +236,135 @@ describe("the download count", () => {
     expect(cached?.headers.get("cache-control")).toBe("max-age=300");
   });
 
-  it("sends no ETag, so a browser can't keep showing an old count", async () => {
-    await stored(8);
-    const res = await call("/download");
-    expect(res.headers.get("etag")).toBeNull();
-    expect(res.headers.get("content-type")).toContain("text/html");
+  describe("a browser that already has the page", () => {
+    const PAGES = ["/", "/it", "/download", "/it/download"];
+    const etag = (res: Response) => res.headers.get("etag")!;
+    const again = (path: string, tag: string, init: RequestInit = {}) => call(path, { ...init, headers: { "if-none-match": tag } });
+    /** The hourly run finds this many downloads. */
+    const recount = async (count: number) => {
+      answer(() => github([release(false, [["Fettle-Setup-1.0.0.exe", count]])]));
+      await hourly();
+    };
+    /** The site's files, but always this page with this ETag (or none). */
+    const site = (tag: string | null) => {
+      const headers = { "content-type": "text/html", ...(tag === null ? {} : { etag: tag }) };
+      return { ...env, ASSETS: { fetch: async () => new Response("<p>a page</p>", { headers }) } as unknown as Fetcher };
+    };
+    const ask = (from: Env, tag?: string) => withDownloadCount(new Request("https://fettle.page/", tag === undefined ? {} : { headers: { "if-none-match": tag } }), from);
+
+    it.each(PAGES)("isn't sent %s again while the page and the count are the same", async (path) => {
+      await stored(8);
+      const first = await call(path);
+      expect(first.status).toBe(200);
+      expect(etag(first)).toMatch(/^W\/"[^",]+-8"$/);
+      expect(await first.text()).toContain("data-download-count");
+      const second = await again(path, etag(first));
+      expect(second.status).toBe(304);
+      expect(await second.text()).toBe("");
+      expect(etag(second)).toBe(etag(first));
+      for (const name of ["cache-control", "content-security-policy", "x-content-type-options", "referrer-policy", "permissions-policy", "vary"]) {
+        expect(second.headers.get(name), name).toBe(first.headers.get(name));
+      }
+      expect(second.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
+      expect(second.headers.get("content-security-policy")).toContain("default-src 'self'");
+      expect(second.headers.get("content-length")).toBeNull();
+    });
+
+    it.each(PAGES)("gets %s whole, with the new count, when the count has changed", async (path) => {
+      await stored(8);
+      const first = await call(path);
+      await recount(9);
+      const second = await again(path, etag(first));
+      expect(second.status).toBe(200);
+      expect(etag(second)).toMatch(/-9"$/);
+      expect(line(await second.text())![1]).toBe("9");
+      expect((await again(path, etag(second))).status).toBe(304);
+    });
+
+    it("gets the page whole when the count becomes known, and when it's no longer known", async () => {
+      answer(() => github({}, 500));
+      const without = await call("/");
+      expect(hidden(line(await without.text()))).toBe(true);
+      expect((await again("/", etag(without))).status).toBe(304);
+      // 0 is a count too, not the same as none.
+      await recount(0);
+      const zero = await again("/", etag(without));
+      expect(zero.status).toBe(200);
+      expect(line(await zero.text())![1]).toBe("0");
+      answer(() => github({}, 500));
+      resetDownloadCount();
+      await caches.default.delete(CACHE_KEY);
+      await env.REPORTS.delete(COUNT_KEY);
+      const lost = await again("/", etag(zero));
+      expect(lost.status).toBe(200);
+      expect(hidden(line(await lost.text()))).toBe(true);
+      expect(etag(lost)).toBe(etag(without));
+    });
+
+    it("gets the page whole when the page has changed and the count hasn't", async () => {
+      await stored(8);
+      const first = await ask(site('"one"'));
+      expect(etag(first)).toBe('W/"one-8"');
+      expect((await ask(site('W/"one"'), etag(first))).status).toBe(304);
+      const second = await ask(site('"two"'), etag(first));
+      expect(second.status).toBe(200);
+      expect(etag(second)).toBe('W/"two-8"');
+      expect(await second.text()).toBe("<p>a page</p>");
+    });
+
+    it("gets no ETag and always the whole page when the page itself has none", async () => {
+      await stored(8);
+      for (const tag of [undefined, '"-8"', '"null-8"', "*"]) {
+        const res = await ask(site(null), tag);
+        expect(res.status).toBe(200);
+        expect(res.headers.get("etag")).toBeNull();
+      }
+    });
+
+    it("may name its copy with or without W/, in a list, or as *", async () => {
+      await stored(8);
+      const weak = etag(await call("/"));
+      const strong = weak.slice(2);
+      for (const tag of [weak, strong, `"other", ${weak}`, `W/"other",${strong} , "third"`, `, ${strong},`, "*", " * "]) {
+        expect((await again("/", tag)).status, tag).toBe(304);
+      }
+    });
+
+    it("gets the page whole when it names another copy, or nothing readable", async () => {
+      await stored(8);
+      const strong = etag(await call("/")).slice(2);
+      const pageOnly = strong.replace(/-8"$/, '"');
+      for (const tag of ['"other"', 'W/"other", "third"', pageOnly, `W/${pageOnly}`, strong.slice(1, -1), strong.slice(0, -1), `w/${strong}`, `W/ ${strong}`, `x${strong}`, strong.replace("-8", "-80"), '"*"', "**", "", ",", "W/", '"']) {
+        const res = await again("/", tag);
+        expect(res.status, tag).toBe(200);
+        expect(line(await res.text())![1]).toBe("8");
+      }
+    });
+
+    it("gets the page whole when it only says when its copy was made", async () => {
+      await stored(8);
+      const since = new Date(Date.now() + 86_400_000).toUTCString();
+      const res = await call("/", { headers: { "if-modified-since": since } });
+      expect(res.status).toBe(200);
+      expect(line(await res.text())![1]).toBe("8");
+      expect((await call("/", { headers: { "if-modified-since": since, "if-none-match": '"other"' } })).status).toBe(200);
+    });
+
+    it("gets no ETag from a HEAD request, which doesn't wait for the count", async () => {
+      await stored(8);
+      const tag = etag(await call("/"));
+      for (const init of [{ method: "HEAD" }, { method: "HEAD", headers: { "if-none-match": tag } }]) {
+        const res = await call("/", init);
+        expect(res.status).toBe(200);
+        expect(res.headers.get("etag")).toBeNull();
+        expect(await res.text()).toBe("");
+      }
+      resetDownloadCount();
+      await caches.default.delete(CACHE_KEY);
+      const started = Date.now();
+      await withDownloadCount(new Request("https://fettle.page/", { method: "HEAD" }), { ...site('"one"'), REPORTS: slowBucket });
+      expect(Date.now() - started).toBeLessThan(200);
+    });
   });
 
   it("runs the Worker first only on the four pages that show it (and the API, share pages, the open-a-report pages, the app's update check and redirects)", () => {

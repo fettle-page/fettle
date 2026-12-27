@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/fettle-wordmark-light.svg">
-    <img src="assets/brand/fettle-wordmark.svg" alt="fettle." width="240">
-  </picture>
+  <img src="assets/brand/fettle-wordmark-tile.svg" alt="fettle." width="260">
 </p>
 
 <p align="center"><b>A free, open-source check-up for Windows PCs, printed as a receipt you can actually read.</b></p>
@@ -16,10 +13,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/fettle-page/fettle/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/fettle-page/fettle?label=release&color=1f6b45"></a>
-  <a href="https://github.com/fettle-page/fettle/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/fettle-page/fettle/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-1f6b45"></a>
-  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6b45">
+  <a href="https://github.com/fettle-page/fettle/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/fettle-page/fettle?label=release&color=1f6b45&labelColor=1c1411"></a>
+  <a href="https://github.com/fettle-page/fettle/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/fettle-page/fettle/ci.yml?branch=main&label=CI&labelColor=1c1411"></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-7a4fb5?labelColor=1c1411"></a>
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?labelColor=1c1411">
   <a href="https://rustyard.store/apps/fettle/"><img alt="Listed on Rustyard" src="https://rustyard.store/badge.svg"></a>
 </p>
 

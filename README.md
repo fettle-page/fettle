@@ -20,6 +20,7 @@
   <a href="https://github.com/fettle-page/fettle/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/fettle-page/fettle/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-1f6b45"></a>
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6b45">
+  <a href="https://rustyard.store/apps/fettle/"><img alt="Listed on Rustyard" src="https://rustyard.store/badge.svg"></a>
 </p>
 
 <p align="center">

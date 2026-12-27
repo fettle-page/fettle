@@ -55,8 +55,8 @@ jobs:
           persist-credentials: false
       # RustSec's cargo-audit, its prebuilt release checked against a pinned hash. It fails on any crate
       # in Cargo.lock with a known vulnerability; unmaintained crates are only warnings.
-      # The one exception, RUSTSEC-2026-0724, is in zbus, which only Slint's Linux accessibility code uses:
-      # it's never built into Fettle. Remove the exception once Slint moves to zbus 6.9.0 or later.
+      # The one exception, RUSTSEC-2026-0724, is in zbus. Only Slint's Linux accessibility code needs it,
+      # so it's never built into Fettle. Remove the exception once Slint moves to zbus 6.9.0 or later.
       - name: Audit the Rust dependencies
         run: |
           name=cargo-audit-x86_64-unknown-linux-gnu-v0.22.2

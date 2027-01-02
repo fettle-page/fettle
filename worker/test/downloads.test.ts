@@ -59,7 +59,7 @@ describe("the download count", () => {
   it("asks GitHub as fettle.page, with the read-only token when there is one", async () => {
     await refreshDownloadCount({ ...env, GITHUB_TOKEN: "t0ken" });
     const [url, init] = fetchSpy.mock.calls[0]! as [string, RequestInit];
-    expect(url).toBe("https://api.github.com/repos/fettle-page/fettle/releases?per_page=100");
+    expect(url).toBe("https://api.github.com/repos/candygoogy/fettle/releases?per_page=100");
     const headers = new Headers(init.headers);
     expect(headers.get("user-agent")).toBe("fettle.page");
     expect(headers.get("authorization")).toBe("Bearer t0ken");

@@ -203,8 +203,8 @@ describe("the share page's cards and footer", () => {
 describe("the seal's link to the source", () => {
   // It read as plain text beside "Read the privacy page →", which has the link style and arrow.
   it("looks like the other text links on the home page", () => {
-    expect(page("index.html")).toMatch(/<a class="text-link" href="https:\/\/github\.com\/fettle-page\/fettle">Read the source on GitHub(&nbsp;| )→<\/a>/);
-    expect(page("it.html")).toMatch(/<a class="text-link" href="https:\/\/github\.com\/fettle-page\/fettle">Leggi il codice sorgente su GitHub(&nbsp;| )→<\/a>/);
+    expect(page("index.html")).toMatch(/<a class="text-link" href="https:\/\/github\.com\/candygoogy\/fettle">Read the source on GitHub(&nbsp;| )→<\/a>/);
+    expect(page("it.html")).toMatch(/<a class="text-link" href="https:\/\/github\.com\/candygoogy\/fettle">Leggi il codice sorgente su GitHub(&nbsp;| )→<\/a>/);
   });
 });
 

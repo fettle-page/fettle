@@ -9,8 +9,8 @@ describe("contact", () => {
     expect(release.contact).toBe("hello@fettle.page");
   });
 
-  it("links the source at github.com/fettle-page/fettle", () => {
-    expect(release.repo).toBe("https://github.com/fettle-page/fettle");
+  it("links the source at github.com/candygoogy/fettle", () => {
+    expect(release.repo).toBe("https://github.com/candygoogy/fettle");
   });
 });
 

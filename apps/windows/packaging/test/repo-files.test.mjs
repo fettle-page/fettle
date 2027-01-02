@@ -144,9 +144,9 @@ describe("tracked files", () => {
     const bug = readFileSync(join(root, ".github/ISSUE_TEMPLATE/bug_report.md"), "utf8");
     for (const ask of ["Fettle version", "Windows version", "share link", "screenshot", "serial numbers", "product keys"]) assert.ok(bug.includes(ask), ask);
     const config = readFileSync(join(root, ".github/ISSUE_TEMPLATE/config.yml"), "utf8");
-    assert.ok(config.includes("https://github.com/fettle-page/fettle/security/advisories/new"));
+    assert.ok(config.includes("https://github.com/candygoogy/fettle/security/advisories/new"));
     // Testers land on the new-issue page too: it points them to the tester reports form.
-    assert.ok(config.includes("https://github.com/fettle-page/fettle/discussions/new?category=tester-reports"));
+    assert.ok(config.includes("https://github.com/candygoogy/fettle/discussions/new?category=tester-reports"));
     const tester = readFileSync(join(root, ".github/DISCUSSION_TEMPLATE/tester-reports.yml"), "utf8");
     for (const ask of ["Fettle version", "Windows version", "share link", "screenshot", "serial numbers", "product keys"]) assert.ok(tester.includes(ask), ask);
     const contributing = readFileSync(join(root, "CONTRIBUTING.md"), "utf8");

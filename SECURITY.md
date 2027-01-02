@@ -7,6 +7,6 @@ Found a security problem in Fettle: in the Windows app, the website, or share li
 
 Say what you found, how to reproduce it, and which version you used (Fettle's About panel shows it). You'll get a reply, and a fix goes into the next release. Your name goes in its notes if you'd like.
 
-Only the latest release gets fixes: https://github.com/fettle-page/fettle/releases/latest
+Only the latest release gets fixes: https://github.com/candygoogy/fettle/releases/latest
 
 A share link being misused (someone shared another person's report, say): [abuse@fettle.page](mailto:abuse@fettle.page).

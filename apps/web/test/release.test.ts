@@ -7,7 +7,7 @@ import { checkRelease, downloads, latestVersion, links, release, type Release } 
 import { DIST, page, pages, text } from "./dist-helpers.ts";
 
 // These follow the switch in src/release.ts: they hold before the release, on release day and after it.
-const full: Release = { repo: "https://github.com/fettle-page/fettle", contact: "hello@fettle.page", published: "1.0.0", signed: false };
+const full: Release = { repo: "https://github.com/candygoogy/fettle", contact: "hello@fettle.page", published: "1.0.0", signed: false };
 const dated: ChangelogEntry[] = [{ version: "1.0.0", date: "2026-11-02", notes: { en: ["First release."], it: ["Prima versione."] } }];
 
 describe("the release switch", () => {
@@ -63,10 +63,10 @@ describe("downloads", () => {
   it("links the published version's installer, zip and checksums on GitHub Releases", () => {
     expect(downloads(full)).toEqual({
       version: "1.0.0",
-      installer: "https://github.com/fettle-page/fettle/releases/download/v1.0.0/Fettle-Setup-1.0.0.exe",
-      portable: "https://github.com/fettle-page/fettle/releases/download/v1.0.0/Fettle-1.0.0-portable.zip",
-      checksums: "https://github.com/fettle-page/fettle/releases/download/v1.0.0/SHA256SUMS.txt",
-      all: "https://github.com/fettle-page/fettle/releases",
+      installer: "https://github.com/candygoogy/fettle/releases/download/v1.0.0/Fettle-Setup-1.0.0.exe",
+      portable: "https://github.com/candygoogy/fettle/releases/download/v1.0.0/Fettle-1.0.0-portable.zip",
+      checksums: "https://github.com/candygoogy/fettle/releases/download/v1.0.0/SHA256SUMS.txt",
+      all: "https://github.com/candygoogy/fettle/releases",
     });
   });
 
@@ -133,7 +133,7 @@ describe("links to the source and a contact", () => {
   });
 
   it("point at the repo and a mail link once set", () => {
-    expect(links(full)).toEqual({ source: "https://github.com/fettle-page/fettle", contact: "mailto:hello@fettle.page", email: "hello@fettle.page" });
+    expect(links(full)).toEqual({ source: "https://github.com/candygoogy/fettle", contact: "mailto:hello@fettle.page", email: "hello@fettle.page" });
   });
 
   it("are read by the footer, the seal, the FAQ and the privacy page", () => {

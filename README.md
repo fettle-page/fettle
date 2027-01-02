@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/fettle-page/fettle/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/fettle-page/fettle?label=release&color=1f6b45&labelColor=1c1411"></a>
-  <a href="https://github.com/fettle-page/fettle/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/fettle-page/fettle/ci.yml?branch=main&label=CI&labelColor=1c1411"></a>
+  <a href="https://github.com/candygoogy/fettle/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/candygoogy/fettle?label=release&color=1f6b45&labelColor=1c1411"></a>
+  <a href="https://github.com/candygoogy/fettle/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/candygoogy/fettle/ci.yml?branch=main&label=CI&labelColor=1c1411"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-7a4fb5?labelColor=1c1411"></a>
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?labelColor=1c1411">
   <a href="https://rustyard.store/apps/fettle/"><img alt="Listed on Rustyard" src="https://rustyard.store/badge.svg"></a>
@@ -66,7 +66,7 @@ If Fettle couldn't check something, the receipt says so, and says why.
 
 ## Download
 
-Fettle runs on Windows 10 and 11 (64-bit). Get it from [fettle.page/download](https://fettle.page/download) or the [releases](https://github.com/fettle-page/fettle/releases):
+Fettle runs on Windows 10 and 11 (64-bit). Get it from [fettle.page/download](https://fettle.page/download) or the [releases](https://github.com/candygoogy/fettle/releases):
 
 - **Installer** (`Fettle-Setup-<version>.exe`): installs for your user by default, with no administrator prompt. Remove it from Windows Settings > Apps.
 - **Portable zip** (`Fettle-<version>-portable.zip`): nothing to install. It keeps its settings in the `Fettle data` folder beside `fettle.exe`, so a copy on a USB stick leaves nothing behind. Delete the folder to remove it.
@@ -80,8 +80,10 @@ winget install Fettle.Fettle
 **About the Windows warning:** the downloads aren't code-signed yet, so SmartScreen may say "Windows protected your PC" the first time. Choose "More info", then "Run anyway". Every release is built by GitHub Actions from the tagged source, never on someone's own PC. Each release lists the SHA-256 of its files in `SHA256SUMS.txt`, and you can check where a download was built with the [GitHub CLI](https://cli.github.com/):
 
 ```sh
-gh attestation verify Fettle-Setup-1.0.1.exe --repo fettle-page/fettle
+gh attestation verify Fettle-Setup-1.2.0.exe --repo fettle-page/fettle
 ```
+
+Releases up to 1.2.0 were built when the repo was at `fettle-page/fettle`, so they are checked under that name. For later ones, use `--repo candygoogy/fettle`.
 
 The [code signing policy](https://fettle.page/code-signing) explains how releases are built and approved, and why they aren't signed yet.
 
